@@ -51,19 +51,21 @@ const stillWaiting = (id, wasOpened) =>
   });
 
 // Clients that show progress restart their timeout each time it arrives.
-function reportProgress({ _meta, sendNotification }) {
+function reportProgress({ _meta, sendNotification }, message) {
   if (_meta?.progressToken === undefined) return () => {};
 
   let progress = 0;
-  const timer = setInterval(() => {
+  const report = () => {
     progress += 1;
-    sendNotification({ method: 'notifications/progress', params: { progressToken: _meta.progressToken, progress, message: 'Waiting for the answers in the browser' } }).catch(() => {});
-  }, PROGRESS_SECONDS * 1000);
+    sendNotification({ method: 'notifications/progress', params: { progressToken: _meta.progressToken, progress, message } }).catch(() => {});
+  };
+  report();
+  const timer = setInterval(report, PROGRESS_SECONDS * 1000);
   return () => clearInterval(timer);
 }
 
-async function waitForAnswers(id, extra) {
-  const stopProgress = reportProgress(extra);
+async function waitForAnswers(id, extra, browser) {
+  const stopProgress = reportProgress(extra, `Waiting for your answer${browser ? ` in ${browser}` : ''}. Open in any browser: ${pages.urlOf(id)}`);
   let timer;
   const timeUp = new Promise((resolve) => {
     timer = setTimeout(resolve, WAIT_SECONDS * 1000);
@@ -95,7 +97,8 @@ const askOnPage = server.registerTool(
   },
   async (page, extra) => {
     const { id, url } = await pages.publish(renderPage(page, level));
-    return (await openBrowser(url)) ? waitForAnswers(id, extra) : stillWaiting(id, false);
+    const browser = await openBrowser(url);
+    return browser ? waitForAnswers(id, extra, browser) : stillWaiting(id, false);
   },
 );
 

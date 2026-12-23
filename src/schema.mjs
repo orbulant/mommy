@@ -14,7 +14,7 @@ const option = z.object({
   summary: z.string().describe('What the person gets if they pick this, in one or two plain sentences.'),
   pros: z.array(z.string()).optional(),
   cons: z.array(z.string()).optional(),
-  recommended: z.boolean().optional().describe('Mark at most one per question.'),
+  recommended: z.boolean().optional().describe('Mark at most one per question: the first.'),
   preview: preview.optional().describe('Use a working html mock-up for anything visual, copying the real screen\'s colours and labels.'),
 });
 
@@ -22,7 +22,7 @@ const question = z.object({
   id: z.string().describe('Key of the answer you get back, e.g. "layout".'),
   question: z.string(),
   help: z.string().optional().describe('One line of context.'),
-  options: z.array(option).min(2).max(6).optional().describe('Leave out to ask for free text.'),
+  options: z.array(option).min(2).optional().describe('Every realistic option, ranked best first: the page numbers them in this order. Leave out to ask for free text.'),
   multiple: z.boolean().optional().describe('Allow picking several. The answer is then a list.'),
 });
 

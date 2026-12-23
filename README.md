@@ -87,7 +87,7 @@ Every page uses the same order, so you always know where to look. The agent leav
 | Section | What it tells you |
 | --- | --- |
 | **Before and after** | How it is today, and how it will be |
-| **Your choices** | Options with previews, pros, cons and a recommendation. You can always type something else |
+| **Your choices** | Every realistic option, ranked best first, with previews, pros, cons and a recommendation. You can always type something else |
 | **What changes** and **what stays the same** | The effect on people, and what you need not worry about |
 | **How it works** | A diagram |
 | **Checks and risks** | What was tested, and what was not |
@@ -108,7 +108,7 @@ sequenceDiagram
 
 The agent sends plain data and mommy draws the page, so any agent that speaks [MCP](https://modelcontextprotocol.io) can use it. There are three tools:
 
-- **`ask_on_page`** opens a page and waits for your answers.
+- **`ask_on_page`** opens a page and waits for your answers. While it waits, it reports the browser it opened and the page's link.
 - **`wait_for_answers`** keeps waiting, for agents that limit how long a tool may run.
 - **`set_level`** changes how pages are written for you.
 
@@ -127,6 +127,8 @@ Your level is kept in `~/.config/mommy/level`. Set the rest as environment varia
 | --- | --- | --- |
 | `MOMMY_OPEN` | `1` | Set to `0` to get a link instead of opening the browser |
 | `MOMMY_WAIT_SECONDS` | `50` (one day in Claude Code) | How long one tool call waits before it reports "still waiting" |
+
+You can open the link in another browser on the same computer. The first answer counts: other tabs lock, and close if the browser allows it. Closing a tab only counts as closing the page when no other tab has it open.
 
 On a remote machine over SSH, the agent gives you the link. Forward its port to open it.
 

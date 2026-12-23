@@ -36,10 +36,10 @@ const renderPreview = (preview) => `${previewRenderers[preview.type](preview)}${
 const renderPoints = (points) =>
   `<dl class="rows">${each(points, (point) => `<div><dt>${prose(point.title)}</dt><dd><p>${prose(point.detail)}</p>${where(point.where)}</dd></div>`)}</dl>`;
 
-const renderOption = (question) => (option) => `
+const renderOption = (question) => (option, index) => `
 <div class="option${option.recommended ? ' is-recommended' : ''}">
   ${option.preview ? `<div class="preview">${renderPreview(option.preview)}</div>` : ''}
-  <label><input type="${question.multiple ? 'checkbox' : 'radio'}" name="${escape(question.id)}" value="${escape(option.label)}">${escape(option.label)}</label>
+  <label><input type="${question.multiple ? 'checkbox' : 'radio'}" name="${escape(question.id)}" value="${escape(option.label)}">${index + 1}. ${escape(option.label)}</label>
   <p>${prose(option.summary)}</p>
   <ul>${each(option.pros ?? [], (text) => `<li class="pro">${prose(text)}</li>`)}${each(option.cons ?? [], (text) => `<li class="con">${prose(text)}</li>`)}</ul>
 </div>`;

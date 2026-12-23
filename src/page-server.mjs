@@ -19,6 +19,15 @@ async function readJson(request) {
   return JSON.parse(body);
 }
 
+// The page can be open in several tabs or browsers. It counts as closed once none are left.
+function trackTab(page, { tab, closed }) {
+  clearTimeout(page.closing);
+  if (closed) page.tabs.delete(tab);
+  else page.tabs.add(tab);
+  // A reload reports its tab as closed too, then as open again.
+  if (page.tabs.size === 0) page.closing = setTimeout(() => settle(page, { closed: true }), RELOAD_MILLISECONDS);
+}
+
 function settle(page, outcome) {
   clearTimeout(page.closing);
   page.isSettled = true;
@@ -35,7 +44,7 @@ export class PageServer {
   async publish(html) {
     await this.#start();
     const id = randomBytes(16).toString('hex');
-    const page = { html };
+    const page = { html, tabs: new Set() };
     page.answers = new Promise((resolve) => (page.resolve = resolve));
     this.#pages.set(id, page);
     return { id, url: `${this.#origin}/${id}` };
@@ -71,15 +80,15 @@ export class PageServer {
 
     const page = this.#pages.get(first);
     if (!page) return reply(404);
-    if (request.method !== 'POST') return reply(200, 'text/html; charset=utf-8', page.html);
+    // Other tabs ask for this status to learn that the page was answered.
+    if (request.method !== 'POST') return reply(page.isSettled ? 410 : 200, 'text/html; charset=utf-8', page.html);
     if (page.isSettled) return reply(409);
 
     try {
       const sent = await readJson(request);
-      // A reload reports the page as closed too, then as open again.
-      clearTimeout(page.closing);
-      if (sent.closed) page.closing = setTimeout(() => settle(page, { closed: true }), RELOAD_MILLISECONDS);
-      else if (sent.closed === undefined) settle(page, sent);
+      if (page.isSettled) return reply(409); // another tab answered while this one was sending
+      if (sent.closed === undefined) settle(page, sent);
+      else trackTab(page, sent);
       reply(204);
     } catch {
       reply(400);

@@ -22,7 +22,8 @@ The `ask_on_page` description says who the reader is. Write the whole page for t
 - One topic per page. Ask everything you need about it together, and leave other topics for later.
 - Ask only what changes what you do next. Decide the rest yourself and say so.
 - Each question stands on its own: name the screen, file, function or table it is about.
-- Give two to four real options, best first. Mark one `recommended`, and make its summary say why.
+- Give every realistic option you can find, ranked best first. There is no limit. Include the smallest change, reusing what exists, a library, and doing nothing, when they apply. Never pad the list with options nobody would pick.
+- Mark the first option `recommended`. Its summary says why it wins, and each other summary says why it ranks below the one before.
 - Say what each option costs to build, and to undo when that is hard, such as a database migration.
 - For anything visual, give every option a working `html` preview that copies the real screen's colours, spacing and labels. Do this before writing the code.
 - Show `before` and `after` whenever something already exists.

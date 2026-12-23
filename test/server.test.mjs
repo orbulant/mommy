@@ -52,6 +52,33 @@ test('a closed page ends the wait, a reloaded one does not', async () => {
   assert.equal((await call('wait_for_answers', { page_id: reloaded.page_id })).status, 'waiting');
 });
 
+test('a page open in two browsers stays open until both are closed, and the first answer counts', async () => {
+  const page = await open({});
+  await answer(page.url, { tab: 'a', closed: false });
+  await answer(page.url, { tab: 'b', closed: false });
+  await answer(page.url, { tab: 'a', closed: true });
+  await sleep(5500);
+
+  assert.equal((await fetch(page.url, { method: 'HEAD' })).status, 200);
+  assert.equal((await answer(page.url, { tab: 'b', answers: {}, notes: 'First' })).status, 204);
+  assert.equal((await fetch(page.url, { method: 'HEAD' })).status, 410);
+  assert.equal((await answer(page.url, { answers: {}, notes: 'Second' })).status, 409);
+  assert.equal((await call('wait_for_answers', { page_id: page.page_id })).notes, 'First');
+});
+
+test('the link is reported as soon as the wait starts', async () => {
+  const page = await open({});
+  const messages = [];
+  await client.callTool({ name: 'wait_for_answers', arguments: { page_id: page.page_id } }, undefined, { onprogress: ({ message }) => messages.push(message) });
+  assert.deepEqual(messages, [`Waiting for your answer. Open in any browser: ${page.url}`]);
+});
+
+test('options are numbered in the order they are ranked, however many there are', async () => {
+  const options = Array.from({ length: 12 }, (_, index) => ({ label: `Way ${index}`, summary: 'Works' }));
+  const { url } = await open({ questions: [{ id: 'way', question: 'Which?', options }] });
+  assert.match(await (await fetch(url)).text(), /value="Way 11">12\. Way 11</);
+});
+
 test('text is escaped and mock-ups are sandboxed', async () => {
   const { url } = await open({ intro: '<script>bad()</script> `code`', after: { type: 'html', content: '<b>x</b>' }, before: { type: 'code', content: 'a < b' } });
   const html = await (await fetch(url)).text();

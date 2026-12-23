@@ -28051,7 +28051,7 @@ var StdioServerTransport = class {
 // package.json
 var package_default = {
   name: "mommy",
-  version: "0.1.1",
+  version: "0.2.0",
   private: !0,
   description: "An MCP server that lets coding agents explain choices on an interactive web page and get your answers back.",
   license: "MIT",
@@ -28114,14 +28114,27 @@ function saveLevel(level2) {
 var describeLevel = (level2) => `Level ${level2}, ${LEVELS[level2].name}. The reader: ${LEVELS[level2].reader} ${LEVELS[level2].guide}`;
 
 // src/open-browser.mjs
-import { spawn } from "node:child_process";
-var OPENERS = { darwin: ["open"], win32: ["rundll32", "url.dll,FileProtocolHandler"] };
-function openBrowser(url2) {
-  if (process.env.MOMMY_OPEN === "0" || process.env.SSH_CONNECTION) return !1;
+import { execFile, spawn } from "node:child_process";
+var OPENERS = { darwin: ["open"], win32: ["rundll32", "url.dll,FileProtocolHandler"] }, NAME_COMMANDS = {
+  darwin: ["osascript", "-l", "JavaScript", "-e", "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString('http://127.0.0.1')).lastPathComponent.js"],
+  linux: ["xdg-settings", "get", "default-web-browser"]
+};
+function defaultBrowserName() {
+  let [command, ...args] = NAME_COMMANDS[process.platform] ?? [];
+  return command ? new Promise((resolve) => {
+    execFile(command, args, { timeout: 2e3 }, (error62, output2) => resolve(!error62 && output2.trim().replace(/\.(app|desktop)$/, "") || "your default browser"));
+  }) : "your default browser";
+}
+function open2(url2) {
   let [command, ...args] = OPENERS[process.platform] ?? ["xdg-open"];
   return new Promise((resolve) => {
     spawn(command, [...args, url2], { stdio: "ignore" }).on("error", () => resolve(!1)).on("exit", (code) => resolve(code === 0));
   });
+}
+async function openBrowser(url2) {
+  if (process.env.MOMMY_OPEN === "0" || process.env.SSH_CONNECTION) return;
+  let [wasOpened, name] = await Promise.all([open2(url2), defaultBrowserName()]);
+  return wasOpened ? name : void 0;
 }
 
 // src/page-server.mjs
@@ -28137,6 +28150,9 @@ async function readJson(request) {
     if (body += chunk, body.length > MAX_ANSWER_BYTES) throw new Error("Answer too large");
   return JSON.parse(body);
 }
+function trackTab(page, { tab, closed }) {
+  clearTimeout(page.closing), closed ? page.tabs.delete(tab) : page.tabs.add(tab), page.tabs.size === 0 && (page.closing = setTimeout(() => settle2(page, { closed: !0 }), RELOAD_MILLISECONDS));
+}
 function settle2(page, outcome) {
   clearTimeout(page.closing), page.isSettled = !0, page.resolve(outcome);
 }
@@ -28145,7 +28161,7 @@ var PageServer = class {
   #origin;
   async publish(html) {
     await this.#start();
-    let id = randomBytes(16).toString("hex"), page = { html };
+    let id = randomBytes(16).toString("hex"), page = { html, tabs: /* @__PURE__ */ new Set() };
     return page.answers = new Promise((resolve) => page.resolve = resolve), this.#pages.set(id, page), { id, url: `${this.#origin}/${id}` };
   }
   // What the person sent, `{ closed: true }` if they closed the page, or undefined for an unknown page.
@@ -28170,11 +28186,12 @@ var PageServer = class {
     if (first === "web" && WEB_FILES.includes(second)) return reply(200, TYPES[extname(second)], readFileSync2(webFolder + second));
     let page = this.#pages.get(first);
     if (!page) return reply(404);
-    if (request.method !== "POST") return reply(200, "text/html; charset=utf-8", page.html);
+    if (request.method !== "POST") return reply(page.isSettled ? 410 : 200, "text/html; charset=utf-8", page.html);
     if (page.isSettled) return reply(409);
     try {
       let sent = await readJson(request);
-      clearTimeout(page.closing), sent.closed ? page.closing = setTimeout(() => settle2(page, { closed: !0 }), RELOAD_MILLISECONDS) : sent.closed === void 0 && settle2(page, sent), reply(204);
+      if (page.isSettled) return reply(409);
+      sent.closed === void 0 ? settle2(page, sent) : trackTab(page, sent), reply(204);
     } catch {
       reply(400);
     }
@@ -28196,10 +28213,10 @@ var MOCK_SETUP = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font
   image: ({ content, caption }) => `<img src="${imageSource(content)}" alt="${escape2(caption ?? "")}">`,
   diagram: ({ content }) => `<pre class="mermaid">${escape2(content)}</pre>`,
   code: ({ content, language }) => codeBlock(content, language)
-}, codeBlock = (code, language) => `<pre><code class="language-${escape2(language ?? "plaintext")}">${escape2(code)}</code></pre>`, where = (place) => when(place, (text) => `<p class="where">${escape2(text)}</p>`), renderPreview = (preview2) => `${previewRenderers[preview2.type](preview2)}${when(preview2.caption, (text) => `<p class="caption">${prose(text)}</p>`)}`, renderPoints = (points) => `<dl class="rows">${each(points, (point2) => `<div><dt>${prose(point2.title)}</dt><dd><p>${prose(point2.detail)}</p>${where(point2.where)}</dd></div>`)}</dl>`, renderOption = (question2) => (option2) => `
+}, codeBlock = (code, language) => `<pre><code class="language-${escape2(language ?? "plaintext")}">${escape2(code)}</code></pre>`, where = (place) => when(place, (text) => `<p class="where">${escape2(text)}</p>`), renderPreview = (preview2) => `${previewRenderers[preview2.type](preview2)}${when(preview2.caption, (text) => `<p class="caption">${prose(text)}</p>`)}`, renderPoints = (points) => `<dl class="rows">${each(points, (point2) => `<div><dt>${prose(point2.title)}</dt><dd><p>${prose(point2.detail)}</p>${where(point2.where)}</dd></div>`)}</dl>`, renderOption = (question2) => (option2, index) => `
 <div class="option${option2.recommended ? " is-recommended" : ""}">
   ${option2.preview ? `<div class="preview">${renderPreview(option2.preview)}</div>` : ""}
-  <label><input type="${question2.multiple ? "checkbox" : "radio"}" name="${escape2(question2.id)}" value="${escape2(option2.label)}">${escape2(option2.label)}</label>
+  <label><input type="${question2.multiple ? "checkbox" : "radio"}" name="${escape2(question2.id)}" value="${escape2(option2.label)}">${index + 1}. ${escape2(option2.label)}</label>
   <p>${prose(option2.summary)}</p>
   <ul>${each(option2.pros ?? [], (text) => `<li class="pro">${prose(text)}</li>`)}${each(option2.cons ?? [], (text) => `<li class="con">${prose(text)}</li>`)}</ul>
 </div>`, renderOther = (question2) => `
@@ -28271,13 +28288,13 @@ var preview = external_exports.object({
   summary: external_exports.string().describe("What the person gets if they pick this, in one or two plain sentences."),
   pros: external_exports.array(external_exports.string()).optional(),
   cons: external_exports.array(external_exports.string()).optional(),
-  recommended: external_exports.boolean().optional().describe("Mark at most one per question."),
+  recommended: external_exports.boolean().optional().describe("Mark at most one per question: the first."),
   preview: preview.optional().describe("Use a working html mock-up for anything visual, copying the real screen's colours and labels.")
 }), question = external_exports.object({
   id: external_exports.string().describe('Key of the answer you get back, e.g. "layout".'),
   question: external_exports.string(),
   help: external_exports.string().optional().describe("One line of context."),
-  options: external_exports.array(option).min(2).max(6).optional().describe("Leave out to ask for free text."),
+  options: external_exports.array(option).min(2).optional().describe("Every realistic option, ranked best first: the page numbers them in this order. Leave out to ask for free text."),
   multiple: external_exports.boolean().optional().describe("Allow picking several. The answer is then a list.")
 }), point = external_exports.object({ title: external_exports.string(), detail: external_exports.string(), where: external_exports.string().optional().describe("File path or place.") }), trivia = external_exports.object({
   title: external_exports.string().describe('The question the person would ask, e.g. "Why does this association need inverse_of?"'),
@@ -28326,17 +28343,19 @@ var result = (value) => ({ content: [{ type: "text", text: JSON.stringify(value,
   url: pages.urlOf(id),
   next: wasOpened ? "The person is still reading. Call wait_for_answers with this page_id. If they answer in chat instead, use that and stop waiting." : "The browser could not be opened. Give the person this url, then call wait_for_answers with this page_id."
 });
-function reportProgress({ _meta, sendNotification }) {
+function reportProgress({ _meta, sendNotification }, message) {
   if (_meta?.progressToken === void 0) return () => {
   };
-  let progress = 0, timer = setInterval(() => {
-    progress += 1, sendNotification({ method: "notifications/progress", params: { progressToken: _meta.progressToken, progress, message: "Waiting for the answers in the browser" } }).catch(() => {
+  let progress = 0, report = () => {
+    progress += 1, sendNotification({ method: "notifications/progress", params: { progressToken: _meta.progressToken, progress, message } }).catch(() => {
     });
-  }, PROGRESS_SECONDS * 1e3);
+  };
+  report();
+  let timer = setInterval(report, PROGRESS_SECONDS * 1e3);
   return () => clearInterval(timer);
 }
-async function waitForAnswers(id, extra) {
-  let stopProgress = reportProgress(extra), timer, timeUp = new Promise((resolve) => {
+async function waitForAnswers(id, extra, browser) {
+  let stopProgress = reportProgress(extra, `Waiting for your answer${browser ? ` in ${browser}` : ""}. Open in any browser: ${pages.urlOf(id)}`), timer, timeUp = new Promise((resolve) => {
     timer = setTimeout(resolve, WAIT_SECONDS * 1e3), extra.signal.addEventListener("abort", resolve);
   }), answers = await Promise.race([pages.answersFor(id), timeUp]);
   return clearTimeout(timer), stopProgress(), answers ? answers.closed ? result({
@@ -28352,8 +28371,8 @@ var askOnPage = server.registerTool(
     inputSchema: pageShape
   },
   async (page, extra) => {
-    let { id, url: url2 } = await pages.publish(renderPage(page, level));
-    return await openBrowser(url2) ? waitForAnswers(id, extra) : stillWaiting(id, !1);
+    let { id, url: url2 } = await pages.publish(renderPage(page, level)), browser = await openBrowser(url2);
+    return browser ? waitForAnswers(id, extra, browser) : stillWaiting(id, !1);
   }
 );
 server.registerTool(
