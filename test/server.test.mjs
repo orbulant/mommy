@@ -1,11 +1,15 @@
 // Drives the built server the way a coding agent does. Run with `npm test`.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { request } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const trivia = [{ title: 'Why `inverse_of`?', terms: [{ term: 'inverse_of', from: 'Rails', meaning: 'Names the other side.' }] }];
+const config = mkdtempSync(join(tmpdir(), 'mommy-'));
 const client = new Client({ name: 'test', version: '1.0.0' });
 
 before(() =>
@@ -13,7 +17,7 @@ before(() =>
     new StdioClientTransport({
       command: process.execPath,
       args: ['dist/server.mjs'],
-      env: { ...process.env, MOMMY_OPEN: '0', MOMMY_WAIT_SECONDS: '1' },
+      env: { ...process.env, MOMMY_OPEN: '0', MOMMY_WAIT_SECONDS: '1', XDG_CONFIG_HOME: config },
     }),
   ),
 );
@@ -59,4 +63,24 @@ test('mistakes come back as errors the agent can fix', async () => {
   assert.match((await call('ask_on_page', { title: 'No trivia' })).error, /trivia/);
   assert.match((await open({ before: { type: 'image', content: '/etc/hosts' }, after: { type: 'code', content: '' } })).error, /Not an image/);
   assert.match((await call('wait_for_answers', { page_id: 'nope' })).error, /Unknown page_id/);
+});
+
+test('the level changes how the agent is told to write, from chat or from the page', async () => {
+  const description = async () => (await client.listTools()).tools.find(({ name }) => name === 'ask_on_page').description;
+  const saved = () => readFileSync(join(config, 'mommy/level'), 'utf8').trim();
+  assert.match(await description(), /Level 2, Developer/);
+
+  await call('set_level', { level: 3 });
+  assert.match(await description(), /Level 3, Senior/);
+  assert.equal(saved(), '3');
+
+  const page = await open({});
+  assert.match(await (await fetch(page.url)).text(), /<option value="3" selected>/);
+  await answer(page.url, { level: 0 });
+  const reply = await call('wait_for_answers', { page_id: page.page_id });
+  assert.equal(reply.status, 'rewrite');
+  assert.match(reply.reader, /Level 0, Beginner/);
+  assert.equal(saved(), '0');
+
+  assert.match((await call('set_level', { level: 4 })).error, /level/);
 });

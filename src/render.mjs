@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
+import { LEVELS } from './level.mjs';
+
 const IMAGE_TYPES = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.gif': 'gif', '.webp': 'webp', '.svg': 'svg+xml' };
 const CHECK_LABELS = { checked: 'Checked', not_checked: 'Not checked', know_this: 'Know this' };
 
@@ -78,7 +80,13 @@ const sections = (page) =>
     ['trivia', 'Good to know', page.trivia.map(renderTrivia).join('')],
   ].filter(([, , html]) => html);
 
-export function renderPage(page) {
+const renderLevelPicker = (current) => `
+<div class="level">
+  <label>Explained for <select>${each(LEVELS, ({ name }, level) => `<option value="${level}"${level === current ? ' selected' : ''}>${level} · ${name}</option>`)}</select></label>
+  <button type="button" hidden>Rewrite this page</button>
+</div>`;
+
+export function renderPage(page, level) {
   const parts = sections(page);
 
   return `<!doctype html>
@@ -91,7 +99,7 @@ export function renderPage(page) {
 <link rel="stylesheet" href="/web/page.css">
 </head>
 <body>
-<nav><img src="/web/icon.svg" alt="">${each(parts, ([id, title]) => `<a href="#${id}">${title}</a>`)}</nav>
+<nav><img src="/web/icon.svg" alt="">${each(parts, ([id, title]) => `<a href="#${id}">${title}</a>`)}${renderLevelPicker(level)}</nav>
 <form>
 <main>
 <header><h1>${prose(page.title)}</h1>${when(page.intro, (text) => `<p>${prose(text)}</p>`)}</header>

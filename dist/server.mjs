@@ -27048,11 +27048,11 @@ var Server = class extends Protocol {
    * Initializes this server with the given name and version information.
    */
   constructor(_serverInfo, options) {
-    super(options), this._serverInfo = _serverInfo, this._loggingLevels = /* @__PURE__ */ new Map(), this.LOG_LEVEL_SEVERITY = new Map(LoggingLevelSchema.options.map((level, index) => [level, index])), this.isMessageIgnored = (level, sessionId) => {
+    super(options), this._serverInfo = _serverInfo, this._loggingLevels = /* @__PURE__ */ new Map(), this.LOG_LEVEL_SEVERITY = new Map(LoggingLevelSchema.options.map((level2, index) => [level2, index])), this.isMessageIgnored = (level2, sessionId) => {
       let currentLevel = this._loggingLevels.get(sessionId);
-      return currentLevel ? this.LOG_LEVEL_SEVERITY.get(level) < this.LOG_LEVEL_SEVERITY.get(currentLevel) : !1;
+      return currentLevel ? this.LOG_LEVEL_SEVERITY.get(level2) < this.LOG_LEVEL_SEVERITY.get(currentLevel) : !1;
     }, this._capabilities = options?.capabilities ?? {}, this._instructions = options?.instructions, this._jsonSchemaValidator = options?.jsonSchemaValidator ?? new AjvJsonSchemaValidator(), this.setRequestHandler(InitializeRequestSchema, (request) => this._oninitialize(request)), this.setNotificationHandler(InitializedNotificationSchema, () => this.oninitialized?.()), this._capabilities.logging && this.setRequestHandler(SetLevelRequestSchema, async (request, extra) => {
-      let transportSessionId = extra.sessionId || extra.requestInfo?.headers["mcp-session-id"] || void 0, { level } = request.params, parseResult = LoggingLevelSchema.safeParse(level);
+      let transportSessionId = extra.sessionId || extra.requestInfo?.headers["mcp-session-id"] || void 0, { level: level2 } = request.params, parseResult = LoggingLevelSchema.safeParse(level2);
       return parseResult.success && this._loggingLevels.set(transportSessionId, parseResult.data), {};
     });
   }
@@ -28073,6 +28073,46 @@ var package_default = {
   }
 };
 
+// src/level.mjs
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+var DEFAULT_LEVEL = 2, LEVELS = [
+  {
+    name: "Beginner",
+    reader: "Does not write code.",
+    guide: "No jargon at all: say what a thing does for them, not what it is called. If a technical word is unavoidable, explain it on the spot with an everyday comparison. Ask only about outcomes they can see or feel (looks, cost, speed, effort). Decide purely technical matters yourself and tell them what you chose. Show code only when it is the subject, and explain every line. Use trivia for the ideas behind the work, such as what a database is."
+  },
+  {
+    name: "Learner",
+    reader: "Is learning to code, or new to this language or framework.",
+    guide: "Use the real technical words, but explain each one in a few words the first time. Keep code short and explain what each part does. Say why the recommended option is the usual choice. Use trivia for the building blocks this work relies on."
+  },
+  {
+    name: "Developer",
+    reader: "Writes code for a living.",
+    guide: "Use everyday programming terms without explaining them. Explain anything specific to a framework, a library or this codebase. Use trivia for options and settings that people look up rather than remember."
+  },
+  {
+    name: "Senior",
+    reader: "Has long experience.",
+    guide: "Any technical term is fine. Go straight to trade-offs, edge cases, failure modes and cost. Stay clear and short: senior does not mean complicated. Nobody remembers every keyword, so still use trivia for the rarely written parts (decorators, `inverse_of`, unusual library options): what it does, why it is needed here, and what breaks without it. Skip the basics, and never remark on what they should already know."
+  }
+], folder = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "mommy"), file2 = join(folder, "level");
+function readLevel() {
+  try {
+    let level2 = Number(readFileSync(file2, "utf8").trim() || NaN);
+    return LEVELS[level2] ? level2 : DEFAULT_LEVEL;
+  } catch {
+    return DEFAULT_LEVEL;
+  }
+}
+function saveLevel(level2) {
+  mkdirSync(folder, { recursive: !0 }), writeFileSync(file2, `${level2}
+`);
+}
+var describeLevel = (level2) => `Level ${level2}, ${LEVELS[level2].name}. The reader: ${LEVELS[level2].reader} ${LEVELS[level2].guide}`;
+
 // src/open-browser.mjs
 import { spawn } from "node:child_process";
 var OPENERS = { darwin: ["open"], win32: ["rundll32", "url.dll,FileProtocolHandler"] };
@@ -28086,7 +28126,7 @@ function openBrowser(url2) {
 
 // src/page-server.mjs
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync as readFileSync2 } from "node:fs";
 import { createServer } from "node:http";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28124,7 +28164,7 @@ var PageServer = class {
     let reply = (status, type = "text/plain", body = "") => response.writeHead(status, { "content-type": type, "cache-control": "no-store" }).end(body);
     if (`http://${request.headers.host}` !== this.#origin) return reply(403);
     let [, first, second] = request.url.split("/");
-    if (first === "web" && WEB_FILES.includes(second)) return reply(200, TYPES[extname(second)], readFileSync(webFolder + second));
+    if (first === "web" && WEB_FILES.includes(second)) return reply(200, TYPES[extname(second)], readFileSync2(webFolder + second));
     let page = this.#pages.get(first);
     if (!page) return reply(404);
     if (request.method !== "POST") return reply(200, "text/html; charset=utf-8", page.html);
@@ -28138,13 +28178,13 @@ var PageServer = class {
 };
 
 // src/render.mjs
-import { readFileSync as readFileSync2 } from "node:fs";
+import { readFileSync as readFileSync3 } from "node:fs";
 import { extname as extname2 } from "node:path";
 var IMAGE_TYPES = { ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp", ".svg": "svg+xml" }, CHECK_LABELS = { checked: "Checked", not_checked: "Not checked", know_this: "Know this" }, escape2 = (text) => String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`), prose = (text) => escape2(text).replace(/&#96;|`([^`]+)`/g, (match, code) => code ? `<code>${code}</code>` : match), when = (value, render) => value === void 0 || value.length === 0 ? "" : render(value), each = (items, render) => items.map(render).join("");
 function imageSource(path) {
   let type = IMAGE_TYPES[extname2(path).toLowerCase()];
   if (!type) throw new Error(`Not an image file: ${path}`);
-  return `data:image/${type};base64,${readFileSync2(path).toString("base64")}`;
+  return `data:image/${type};base64,${readFileSync3(path).toString("base64")}`;
 }
 var MOCK_SETUP = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:15px/1.5 system-ui,sans-serif}</style>
 <script>{const tellHeight=()=>parent.postMessage({mockHeight:document.documentElement.offsetHeight},'*');new ResizeObserver(tellHeight).observe(document.documentElement);addEventListener('message',tellHeight)}</script>`, previewRenderers = {
@@ -28182,8 +28222,12 @@ var MOCK_SETUP = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font
   ["how", "How it works", when(page.diagram, (content) => previewRenderers.diagram({ content }))],
   ["checks", "Checks and risks", when(page.checks, (checks) => `<ul class="checks">${each(checks, (check2) => `<li class="${check2.status}"><b>${CHECK_LABELS[check2.status]}</b><span>${prose(check2.detail)}</span></li>`)}</ul>`)],
   ["trivia", "Good to know", page.trivia.map(renderTrivia).join("")]
-].filter(([, , html]) => html);
-function renderPage(page) {
+].filter(([, , html]) => html), renderLevelPicker = (current) => `
+<div class="level">
+  <label>Explained for <select>${each(LEVELS, ({ name }, level2) => `<option value="${level2}"${level2 === current ? " selected" : ""}>${level2} \xB7 ${name}</option>`)}</select></label>
+  <button type="button" hidden>Rewrite this page</button>
+</div>`;
+function renderPage(page, level2) {
   let parts = sections(page);
   return `<!doctype html>
 <html lang="en">
@@ -28195,7 +28239,7 @@ function renderPage(page) {
 <link rel="stylesheet" href="/web/page.css">
 </head>
 <body>
-<nav><img src="/web/icon.svg" alt="">${each(parts, ([id, title]) => `<a href="#${id}">${title}</a>`)}</nav>
+<nav><img src="/web/icon.svg" alt="">${each(parts, ([id, title]) => `<a href="#${id}">${title}</a>`)}${renderLevelPicker(level2)}</nav>
 <form>
 <main>
 <header><h1>${prose(page.title)}</h1>${when(page.intro, (text) => `<p>${prose(text)}</p>`)}</header>
@@ -28258,12 +28302,19 @@ var preview = external_exports.object({
 };
 
 // src/server.mjs
-var WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50, PROGRESS_SECONDS = 15, pages = new PageServer(), server = new McpServer(
+var WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50, PROGRESS_SECONDS = 15, pages = new PageServer(), level = readLevel(), server = new McpServer(
   { name: package_default.name, version: package_default.version },
   {
     instructions: "Use ask_on_page instead of a list in chat when someone has to choose between options that are easier to see than to read, when several decisions are needed at once, or to explain finished work. It opens a page in their browser and returns their answers."
   }
-), result = (value) => ({ content: [{ type: "text", text: JSON.stringify(value, null, 2) }] }), stillWaiting = (id, wasOpened) => result({
+), askDescription = () => `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
+
+Write every word of the page for this reader. ${describeLevel(level)}`;
+function changeLevel(newLevel) {
+  if (!LEVELS[newLevel]) throw new Error(`Unknown level: ${newLevel}`);
+  level = newLevel, saveLevel(level), askOnPage.update({ description: askDescription() });
+}
+var result = (value) => ({ content: [{ type: "text", text: JSON.stringify(value, null, 2) }] }), stillWaiting = (id, wasOpened) => result({
   status: "waiting",
   page_id: id,
   url: pages.urlOf(id),
@@ -28282,17 +28333,17 @@ async function waitForAnswers(id, extra) {
   let stopProgress = reportProgress(extra), timer, timeUp = new Promise((resolve) => {
     timer = setTimeout(resolve, WAIT_SECONDS * 1e3), extra.signal.addEventListener("abort", resolve);
   }), answers = await Promise.race([pages.answersFor(id), timeUp]);
-  return clearTimeout(timer), stopProgress(), answers ? result({ status: "answered", ...answers }) : stillWaiting(id, !0);
+  return clearTimeout(timer), stopProgress(), answers ? answers.level === void 0 ? result({ status: "answered", ...answers }) : (changeLevel(answers.level), result({ status: "rewrite", next: "The person asked for this page at another level. Write it again for this reader and call ask_on_page.", reader: describeLevel(level) })) : stillWaiting(id, !0);
 }
-server.registerTool(
+var askOnPage = server.registerTool(
   "ask_on_page",
   {
     title: "Ask on a page",
-    description: "Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; `backticks` become code. Never include secrets.",
+    description: askDescription(),
     inputSchema: pageShape
   },
   async (page, extra) => {
-    let { id, url: url2 } = await pages.publish(renderPage(page));
+    let { id, url: url2 } = await pages.publish(renderPage(page, level));
     return await openBrowser(url2) ? waitForAnswers(id, extra) : stillWaiting(id, !1);
   }
 );
@@ -28307,6 +28358,15 @@ server.registerTool(
     if (!pages.answersFor(id)) throw new Error("Unknown page_id. Pages last until the session ends: open a new one with ask_on_page.");
     return waitForAnswers(id, extra);
   }
+);
+server.registerTool(
+  "set_level",
+  {
+    title: "Set explanation level",
+    description: `Change how pages are written for this person, from now on and in every agent. Use only when they ask. ${LEVELS.map(({ name, reader }, index) => `${index} ${name}: ${reader}`).join(" ")}`,
+    inputSchema: { level: external_exports.number().int().min(0).max(LEVELS.length - 1) }
+  },
+  ({ level: newLevel }) => (changeLevel(newLevel), result({ status: "saved", reader: describeLevel(level) }))
 );
 process.stdin.on("end", () => process.exit());
 await server.connect(new StdioServerTransport());

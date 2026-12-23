@@ -1,6 +1,7 @@
 ---
 name: mommy
-description: Explain something or ask the person to choose, on an interactive page in their browser instead of a wall of text in chat. Use before asking someone to pick between options that are easier to see than to read (screens, flows, data models, architecture), when several decisions are needed at once, before writing code for a visual change, after finishing a non-trivial change, and whenever they ask to see, compare, visualise or be walked through something.
+description: Explain something or ask the person to choose, on an interactive page in their browser instead of a wall of text in chat. Use before asking someone to pick between options that are easier to see than to read (screens, flows, data models, architecture), when several decisions are needed at once, before writing code for a visual change, after finishing a non-trivial change, and whenever they ask to see, compare, visualise or be walked through something. Also use to change how simply mommy explains things (level 0 to 3).
+argument-hint: "[0-3]"
 ---
 
 # Mommy
@@ -8,6 +9,13 @@ description: Explain something or ask the person to choose, on an interactive pa
 Call the `ask_on_page` tool. It opens a page in the person's browser, waits, and returns their answers. If it returns `waiting`, call `wait_for_answers` with the `page_id`.
 
 Stay in chat for a typo, a quick question, or a single choice that reads fine in two lines.
+
+## Level
+
+The `ask_on_page` description says who the reader is. Write the whole page for them: options, trade-offs, checks and trivia. Never add a remark about their level.
+
+- Called with only a number from 0 to 3, or asked to explain more simply or more technically from now on: call `set_level`, confirm in one line, and stop.
+- If a page returns `rewrite`, the person changed the level there. Write the same page again for the new reader.
 
 ## Choosing
 
@@ -22,9 +30,9 @@ Send `before`, `after`, `changed`, `unchanged`, `checks` and `trivia`, with no `
 
 ## Trivia
 
-People forget what they don't write every week. Pick two to four things this work touches.
+People forget what they don't write every week. Pick two to four things this work touches, at every level.
 
-- **Good picks:** framework options (`inverse_of`, `useSyncExternalStore`), library settings, odd CSS, legacy code and why it is still there. Skip everyday things.
+- **Good picks:** framework options (`inverse_of`, `useSyncExternalStore`), library settings, odd CSS, legacy code and why it is still there. Skip what this reader uses every day.
 - Use real code from the work, say where each word comes from, and say what would happen without it.
 - Check facts in the installed version's source or docs, not from memory.
 

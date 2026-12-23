@@ -62,10 +62,23 @@ claude plugin uninstall mommy@mommy
 codex mcp remove mommy
 gemini mcp remove -s user mommy
 copilot mcp remove mommy
-rm -rf ~/.mommy
+rm -rf ~/.mommy ~/.config/mommy
 ```
 
 </details>
+
+## Pick your level
+
+mommy explains things for the person reading. Every level gets the same pages and the same trivia: nobody remembers every keyword.
+
+| Level | For | How it explains |
+| --- | --- | --- |
+| **0 · Beginner** | People who don't write code | No jargon. Asks about results, and decides the technical parts for you |
+| **1 · Learner** | People new to coding or to this framework | Real terms, each explained the first time |
+| **2 · Developer** (default) | People who code for a living | Everyday terms are fine. Explains what belongs to a framework, library or codebase |
+| **3 · Senior** | People with long experience | Any term. Straight to trade-offs and edge cases, with reminders for the rarely used parts |
+
+Change it at the top of any page, and the agent rewrites that page for you. Or run `/mommy:mommy 0` in Claude Code, or tell any agent *"set mommy to level 0"*. The level is saved for all your agents.
 
 ## What is on a page
 
@@ -93,10 +106,11 @@ sequenceDiagram
   M->>A: { "answers": { "method": "Email link" }, "notes": "" }
 ```
 
-The agent sends plain data and mommy draws the page, so any agent that speaks [MCP](https://modelcontextprotocol.io) can use it. There are two tools:
+The agent sends plain data and mommy draws the page, so any agent that speaks [MCP](https://modelcontextprotocol.io) can use it. There are three tools:
 
 - **`ask_on_page`** opens a page and waits for your answers.
 - **`wait_for_answers`** keeps waiting, for agents that limit how long a tool may run.
+- **`set_level`** changes how pages are written for you.
 
 ## Private by default
 
@@ -107,7 +121,7 @@ The agent sends plain data and mommy draws the page, so any agent that speaks [M
 
 ## Settings
 
-Set these as environment variables for the MCP server.
+Your level is kept in `~/.config/mommy/level`. Set the rest as environment variables for the MCP server.
 
 | Variable | Default | Use |
 | --- | --- | --- |

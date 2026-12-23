@@ -18,6 +18,10 @@ nav { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; 
 nav img { width: 26px; height: 26px; margin-right: 4px; }
 nav a { color: var(--muted); text-decoration: none; }
 nav a:hover { color: var(--accent); }
+.level label { display: flex; align-items: center; gap: 8px; }
+.level { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--muted); }
+.level :is(select, button) { padding: 4px 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); font: inherit; }
+.level button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 650; cursor: pointer; }
 main { padding-block: 52px 72px; }
 header { margin-bottom: 60px; }
 header p { max-width: 62ch; color: var(--muted); font-size: 19px; }

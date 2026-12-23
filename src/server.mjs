@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 import packageInfo from '../package.json' with { type: 'json' };
+import { LEVELS, describeLevel, readLevel, saveLevel } from './level.mjs';
 import { openBrowser } from './open-browser.mjs';
 import { PageServer } from './page-server.mjs';
 import { renderPage } from './render.mjs';
@@ -14,6 +15,7 @@ const WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50;
 const PROGRESS_SECONDS = 15;
 
 const pages = new PageServer();
+let level = readLevel();
 const server = new McpServer(
   { name: packageInfo.name, version: packageInfo.version },
   {
@@ -21,6 +23,18 @@ const server = new McpServer(
       'Use ask_on_page instead of a list in chat when someone has to choose between options that are easier to see than to read, when several decisions are needed at once, or to explain finished work. It opens a page in their browser and returns their answers.',
   },
 );
+
+const askDescription = () =>
+  `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
+
+Write every word of the page for this reader. ${describeLevel(level)}`;
+
+function changeLevel(newLevel) {
+  if (!LEVELS[newLevel]) throw new Error(`Unknown level: ${newLevel}`);
+  level = newLevel;
+  saveLevel(level);
+  askOnPage.update({ description: askDescription() });
+}
 
 const result = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] });
 
@@ -57,19 +71,22 @@ async function waitForAnswers(id, extra) {
   const answers = await Promise.race([pages.answersFor(id), timeUp]);
   clearTimeout(timer);
   stopProgress();
-  return answers ? result({ status: 'answered', ...answers }) : stillWaiting(id, true);
+  if (!answers) return stillWaiting(id, true);
+  if (answers.level === undefined) return result({ status: 'answered', ...answers });
+
+  changeLevel(answers.level);
+  return result({ status: 'rewrite', next: 'The person asked for this page at another level. Write it again for this reader and call ask_on_page.', reader: describeLevel(level) });
 }
 
-server.registerTool(
+const askOnPage = server.registerTool(
   'ask_on_page',
   {
     title: 'Ask on a page',
-    description:
-      'Open an interactive page in the person\'s browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; `backticks` become code. Never include secrets.',
+    description: askDescription(),
     inputSchema: pageShape,
   },
   async (page, extra) => {
-    const { id, url } = await pages.publish(renderPage(page));
+    const { id, url } = await pages.publish(renderPage(page, level));
     return (await openBrowser(url)) ? waitForAnswers(id, extra) : stillWaiting(id, false);
   },
 );
@@ -84,6 +101,19 @@ server.registerTool(
   async ({ page_id: id }, extra) => {
     if (!pages.answersFor(id)) throw new Error('Unknown page_id. Pages last until the session ends: open a new one with ask_on_page.');
     return waitForAnswers(id, extra);
+  },
+);
+
+server.registerTool(
+  'set_level',
+  {
+    title: 'Set explanation level',
+    description: `Change how pages are written for this person, from now on and in every agent. Use only when they ask. ${LEVELS.map(({ name, reader }, index) => `${index} ${name}: ${reader}`).join(' ')}`,
+    inputSchema: { level: z.number().int().min(0).max(LEVELS.length - 1) },
+  },
+  ({ level: newLevel }) => {
+    changeLevel(newLevel);
+    return result({ status: 'saved', reader: describeLevel(level) });
   },
 );
 

@@ -1,6 +1,8 @@
 const form = document.querySelector('form');
 const status = form.querySelector('footer [role="status"]');
 const button = form.querySelector('footer button');
+const levelPicker = document.querySelector('.level select');
+const rewriteButton = document.querySelector('.level button');
 const questions = [...form.querySelectorAll('fieldset')];
 const mockUps = [...document.querySelectorAll('iframe')];
 
@@ -27,13 +29,12 @@ function collectAnswers() {
   return { answers: Object.fromEntries(names.map((name) => [name, isList(name) ? data.getAll(name).filter(Boolean) : data.get(name)])), notes };
 }
 
-async function send(event) {
-  event.preventDefault();
-  button.disabled = true;
+async function send(content, confirmation) {
+  button.disabled = rewriteButton.disabled = levelPicker.disabled = true;
   try {
-    const response = await fetch(location.pathname, { method: 'POST', body: JSON.stringify(collectAnswers()) });
+    const response = await fetch(location.pathname, { method: 'POST', body: JSON.stringify(content) });
     if (!response.ok) throw new Error(response.status);
-    status.textContent = 'Sent. You can go back to your agent.';
+    status.textContent = confirmation;
     form.classList.add('is-sent');
   } catch {
     status.textContent = 'Not sent: this page was already answered or has lost its connection. Reply to your agent directly.';
@@ -52,7 +53,13 @@ form.addEventListener('input', ({ target }) => {
   if (target.matches('[data-other]')) useOtherText(target);
   showProgress();
 });
-form.addEventListener('submit', send);
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  send(collectAnswers(), 'Sent. You can go back to your agent.');
+});
+levelPicker.addEventListener('change', () => (rewriteButton.hidden = levelPicker.selectedOptions[0].defaultSelected));
+rewriteButton.addEventListener('click', () => send({ level: Number(levelPicker.value) }, 'Your agent is rewriting this page. It will open in a new tab.'));
+levelPicker.value = levelPicker.querySelector('[selected]').value; // a reload would keep an unsent choice
 showProgress();
 
 document.querySelectorAll('pre code').forEach((block) => hljs.highlightElement(block));
