@@ -7,10 +7,13 @@ const questions = [...form.querySelectorAll('fieldset')];
 const mockUps = [...document.querySelectorAll('iframe')];
 const tab = crypto.randomUUID();
 const CHECK_MILLISECONDS = 2000;
+let wasOpen = false;
+let isOver = false;
 
 const isAnswered = (question) => [...question.elements].some((field) => (/radio|checkbox/.test(field.type) ? field.checked && field.value : field.name && field.value.trim()));
 
 function showProgress() {
+  if (isOver) return;
   const answered = questions.filter(isAnswered).length;
   status.textContent = questions.length ? `${answered} of ${questions.length} answered` : '';
   button.disabled = answered < questions.length;
@@ -31,28 +34,35 @@ function collectAnswers() {
   return { answers: Object.fromEntries(names.map((name) => [name, isList(name) ? data.getAll(name).filter(Boolean) : data.get(name)])), notes };
 }
 
-function finish(message) {
-  clearInterval(answeredCheck);
+function stop(message) {
+  clearInterval(statusCheck);
   button.disabled = rewriteButton.disabled = levelPicker.disabled = true;
   status.textContent = message;
+  isOver = true;
+}
+
+function finish(message) {
+  stop(message);
   form.classList.add('is-sent');
   form.querySelector('main').inert = true;
 }
 
 // The first answer counts. Browsers only let a page close its own tab in some cases, so lock it as well.
-let wasOpen = false;
-async function closeIfAnswered() {
+async function checkStatus() {
   const response = await fetch(location.pathname, { method: 'HEAD' }).catch(() => undefined);
   if (response?.ok) wasOpen = true;
-  if (response?.status !== 410 || form.classList.contains('is-sent')) return;
+  if (isOver) return;
+  // Leaves the page readable, so anything already typed can still be copied.
+  if (response?.status === 423) return stop('Your agent stopped waiting for this page. Reply in chat instead.');
+  if (response?.status !== 410) return;
 
-  finish('This page was already answered or closed. You can close this tab.');
+  finish('This page was already answered. You can close this tab.');
   if (wasOpen) close(); // not when someone comes back to read an answered page
 }
-const answeredCheck = setInterval(closeIfAnswered, CHECK_MILLISECONDS);
+const statusCheck = setInterval(checkStatus, CHECK_MILLISECONDS);
 
 async function send(content, confirmation) {
-  clearInterval(answeredCheck);
+  clearInterval(statusCheck);
   button.disabled = rewriteButton.disabled = levelPicker.disabled = true;
   try {
     const response = await fetch(location.pathname, { method: 'POST', body: JSON.stringify(content) });
@@ -86,8 +96,10 @@ levelPicker.addEventListener('change', () => (rewriteButton.hidden = levelPicker
 rewriteButton.addEventListener('click', () => send({ level: Number(levelPicker.value) }, 'Your agent is rewriting this page. It will open in a new tab.'));
 levelPicker.value = levelPicker.querySelector('[selected]').value; // a reload would keep an unsent choice
 showProgress();
-closeIfAnswered();
+checkStatus();
 
 document.querySelectorAll('pre code').forEach((block) => hljs.highlightElement(block));
-mermaid.initialize({ startOnLoad: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'neutral' });
-mermaid.run({ suppressErrors: true });
+mermaid.initialize({ startOnLoad: false, sequence: { wrap: true }, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'neutral' });
+// A wide diagram shrinks to fit, but only while its text stays readable. After that it scrolls.
+const keepReadable = ({ style }) => (style.minWidth = `calc(${style.maxWidth} * 0.75)`);
+mermaid.run({ suppressErrors: true }).then(() => document.querySelectorAll('.mermaid svg').forEach(keepReadable));

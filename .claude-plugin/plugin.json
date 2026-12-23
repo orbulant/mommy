@@ -1,6 +1,6 @@
 {
   "name": "mommy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Your coding agent explains the options on an interactive page, recommends one, teaches you the unfamiliar parts, and carries on with what you pick.",
   "author": { "name": "orbulant", "url": "https://github.com/orbulant" },
   "homepage": "https://github.com/orbulant/mommy",

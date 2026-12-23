@@ -88,6 +88,7 @@ Every page uses the same order, so you always know where to look. The agent leav
 | --- | --- |
 | **Before and after** | How it is today, and how it will be |
 | **Your choices** | Every realistic option, ranked best first, with previews, pros, cons and a recommendation. You can always type something else |
+| **Step by step** | How something works, one part at a time |
 | **What changes** and **what stays the same** | The effect on people, and what you need not worry about |
 | **How it works** | A diagram |
 | **Checks and risks** | What was tested, and what was not |
@@ -128,7 +129,7 @@ Your level is kept in `~/.config/mommy/level`. Set the rest as environment varia
 | `MOMMY_OPEN` | `1` | Set to `0` to get a link instead of opening the browser |
 | `MOMMY_WAIT_SECONDS` | `50` (one day in Claude Code) | How long one tool call waits before it reports "still waiting" |
 
-You can open the link in another browser on the same computer. The first answer counts: other tabs lock, and close if the browser allows it. Closing a tab only counts as closing the page when no other tab has it open.
+You can open the link in another browser on the same computer. The first answer counts: other tabs lock, and close if the browser allows it. Closing a tab only counts as closing the page when no other tab has it open. If the browser crashes, the agent stops waiting after about ten minutes.
 
 On a remote machine over SSH, the agent gives you the link. Forward its port to open it.
 

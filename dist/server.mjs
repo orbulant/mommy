@@ -28051,7 +28051,7 @@ var StdioServerTransport = class {
 // package.json
 var package_default = {
   name: "mommy",
-  version: "0.2.0",
+  version: "0.3.0",
   private: !0,
   description: "An MCP server that lets coding agents explain choices on an interactive web page and get your answers back.",
   license: "MIT",
@@ -28143,7 +28143,7 @@ import { readFileSync as readFileSync2 } from "node:fs";
 import { createServer } from "node:http";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-var WEB_FILES = ["page.css", "page.js", "highlight.min.js", "mermaid.min.js", "icon.svg"], TYPES = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" }, MAX_ANSWER_BYTES = 1e6, RELOAD_MILLISECONDS = 5e3, webFolder = fileURLToPath(new URL("../web/", import.meta.url));
+var WEB_FILES = ["page.css", "page.js", "highlight.min.js", "mermaid.min.js", "icon.svg"], TYPES = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" }, ANSWERED_STATUS = 410, CLOSED_STATUS = 423, MAX_ANSWER_BYTES = 1e6, RELOAD_MILLISECONDS = 5e3, SILENCE_CHECK_MILLISECONDS = 3e4, MAX_SILENT_CHECKS = 20, webFolder = fileURLToPath(new URL("../web/", import.meta.url));
 async function readJson(request) {
   let body = "";
   for await (let chunk of request)
@@ -28151,17 +28151,20 @@ async function readJson(request) {
   return JSON.parse(body);
 }
 function trackTab(page, { tab, closed }) {
-  clearTimeout(page.closing), closed ? page.tabs.delete(tab) : page.tabs.add(tab), page.tabs.size === 0 && (page.closing = setTimeout(() => settle2(page, { closed: !0 }), RELOAD_MILLISECONDS));
+  clearTimeout(page.closing), closed ? page.tabs.delete(tab) : page.tabs.add(tab), page.silenceCheck ??= setInterval(() => endIfSilent(page), SILENCE_CHECK_MILLISECONDS), page.tabs.size === 0 && (page.closing = setTimeout(() => settle2(page, { closed: !0 }), RELOAD_MILLISECONDS));
+}
+function endIfSilent(page) {
+  page.silentChecks += 1, page.silentChecks >= MAX_SILENT_CHECKS && settle2(page, { closed: !0 });
 }
 function settle2(page, outcome) {
-  clearTimeout(page.closing), page.isSettled = !0, page.resolve(outcome);
+  clearTimeout(page.closing), clearInterval(page.silenceCheck), page.isSettled = !0, page.status = outcome.closed ? CLOSED_STATUS : ANSWERED_STATUS, page.resolve(outcome);
 }
 var PageServer = class {
   #pages = /* @__PURE__ */ new Map();
   #origin;
   async publish(html) {
     await this.#start();
-    let id = randomBytes(16).toString("hex"), page = { html, tabs: /* @__PURE__ */ new Set() };
+    let id = randomBytes(16).toString("hex"), page = { html, status: 200, silentChecks: 0, tabs: /* @__PURE__ */ new Set() };
     return page.answers = new Promise((resolve) => page.resolve = resolve), this.#pages.set(id, page), { id, url: `${this.#origin}/${id}` };
   }
   // What the person sent, `{ closed: true }` if they closed the page, or undefined for an unknown page.
@@ -28174,7 +28177,7 @@ var PageServer = class {
   #start() {
     return this.starting ??= new Promise((resolve, reject) => {
       let server2 = createServer((request, response) => this.#handle(request, response));
-      server2.on("error", reject), server2.listen(0, "127.0.0.1", () => {
+      server2.on("error", reject), server2.unref(), server2.listen(0, "127.0.0.1", () => {
         this.#origin = `http://127.0.0.1:${server2.address().port}`, resolve();
       });
     }), this.starting;
@@ -28186,7 +28189,7 @@ var PageServer = class {
     if (first === "web" && WEB_FILES.includes(second)) return reply(200, TYPES[extname(second)], readFileSync2(webFolder + second));
     let page = this.#pages.get(first);
     if (!page) return reply(404);
-    if (request.method !== "POST") return reply(page.isSettled ? 410 : 200, "text/html; charset=utf-8", page.html);
+    if (page.silentChecks = 0, request.method !== "POST") return reply(page.status, "text/html; charset=utf-8", page.html);
     if (page.isSettled) return reply(409);
     try {
       let sent = await readJson(request);
@@ -28238,6 +28241,7 @@ var MOCK_SETUP = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font
 </details>`, figure = (label, preview2) => `<figure><h3>${label}</h3>${renderPreview(preview2)}</figure>`, sections = (page) => [
   ["before-after", "Before and after", page.before && page.after && `<div class="compare">${figure("Before", page.before)}${figure("After", page.after)}</div>`],
   ["choices", page.questions?.length === 1 ? "Your choice" : "Your choices", when(page.questions, (questions) => questions.map(renderQuestion).join(""))],
+  ["explained", "Step by step", when(page.explained, renderPoints)],
   ["changed", "What changes", when(page.changed, renderPoints)],
   ["unchanged", "What stays the same", when(page.unchanged, renderPoints)],
   ["how", "How it works", when(page.diagram, (content) => previewRenderers.diagram({ content }))],
@@ -28315,6 +28319,7 @@ var preview = external_exports.object({
   before: preview.optional().describe("How it is today. Use with `after`."),
   after: preview.optional().describe("How it will be, or is now."),
   questions: external_exports.array(question).max(6).optional().describe("What to decide, all about one topic. Leave out for a page that only explains: the person can still send a note back."),
+  explained: external_exports.array(point).optional().describe("The steps or parts of an explanation, in reading order. For something that changes, use `changed`."),
   changed: external_exports.array(point).optional().describe("What changes for people using or maintaining it."),
   unchanged: external_exports.array(point).optional().describe("What stays the same that they might worry about."),
   diagram: external_exports.string().optional().describe("Mermaid source showing how it works."),
@@ -28326,7 +28331,7 @@ var preview = external_exports.object({
 var WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50, PROGRESS_SECONDS = 15, pages = new PageServer(), level = readLevel(), server = new McpServer(
   { name: package_default.name, version: package_default.version },
   {
-    instructions: "Use ask_on_page instead of a list in chat when someone has to choose between options that are easier to see than to read, when several decisions are needed at once, or to explain finished work. It opens a page in their browser and returns their answers."
+    instructions: "Always use ask_on_page, not chat, for an explanation that takes more than a few sentences: how or why something works, a walkthrough, a commit or finished work, the results of a review or research. Also use it when someone has to choose between options that are easier to see than to read, or when several decisions are needed at once. Instructions from the person or their project come first. It opens a page in their browser and returns their answers."
   }
 ), askDescription = () => `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
 
@@ -28360,7 +28365,7 @@ async function waitForAnswers(id, extra, browser) {
   }), answers = await Promise.race([pages.answersFor(id), timeUp]);
   return clearTimeout(timer), stopProgress(), answers ? answers.closed ? result({
     status: "closed",
-    next: "The person closed the page without answering. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does."
+    next: "The page was closed without an answer. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does."
   }) : answers.level === void 0 ? result({ status: "answered", ...answers }) : (changeLevel(answers.level), result({ status: "rewrite", next: "The person asked for this page at another level. Write it again for this reader and call ask_on_page.", reader: describeLevel(level) })) : stillWaiting(id, !0);
 }
 var askOnPage = server.registerTool(

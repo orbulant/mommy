@@ -1,6 +1,6 @@
 ---
 name: mommy
-description: Explain something or ask the person to choose, on an interactive page in their browser instead of a wall of text in chat. Use before asking someone to pick between options that are easier to see than to read (screens, flows, data models, architecture), when several decisions are needed at once, before writing code for a visual change, after finishing a non-trivial change, and whenever they ask to see, compare, visualise or be walked through something. Also use to change how simply mommy explains things (level 0 to 3).
+description: Explain something or ask the person to choose, on an interactive page in their browser instead of a wall of text in chat. Always use it to explain anything that takes more than a few sentences - how or why something works, a walkthrough, a diff, commit or pull request, a bug's cause, the results of a review, audit or research - even when they don't mention a page. Also use before asking someone to pick between options that are easier to see than to read (screens, flows, data models, architecture), when several decisions are needed at once, before writing code for a visual change, after finishing a non-trivial change, and whenever they ask to see, compare, visualise or be walked through something. Also use to change how simply mommy explains things (level 0 to 3).
 argument-hint: "[0-3]"
 ---
 
@@ -8,7 +8,9 @@ argument-hint: "[0-3]"
 
 Call the `ask_on_page` tool. It opens a page in the person's browser, waits, and returns their answers. If it returns `waiting`, call `wait_for_answers` with the `page_id`.
 
-You decide between a page and chat. Stay in chat for a typo, a quick question, a small finished change, or a single choice that reads fine in two lines.
+Every explanation goes on a page, unless the person or their project's instructions say otherwise. If you are about to explain something in chat with headings, a list or more than a few sentences, open a page instead.
+
+Stay in chat only for an answer of a few sentences, a small finished change, or a single choice that reads fine in two lines. Also stay there when no page can be opened.
 
 ## Level
 
@@ -28,9 +30,11 @@ The `ask_on_page` description says who the reader is. Write the whole page for t
 - For anything visual, give every option a working `html` preview that copies the real screen's colours, spacing and labels. Do this before writing the code.
 - Show `before` and `after` whenever something already exists.
 
-## Explaining finished work
+## Explaining
 
-Send `before`, `after`, `changed`, `unchanged`, `checks` and `trivia`, with no `questions`. The person can send a note back. Say what each change does for people, and be honest about what you did not check.
+For how or why something works, or what you found: put the answer in `title` and `intro`, the steps or parts in `explained`, how they connect in `diagram`, and what you did or did not verify in `checks`. Leave out any section that does not fit.
+
+For finished work, send `before`, `after`, `changed`, `unchanged`, `checks` and `trivia`, with no `questions`. The person can send a note back. Say what each change does for people, and be honest about what you did not check.
 
 ## Trivia
 

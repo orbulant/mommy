@@ -20,7 +20,7 @@ const server = new McpServer(
   { name: packageInfo.name, version: packageInfo.version },
   {
     instructions:
-      'Use ask_on_page instead of a list in chat when someone has to choose between options that are easier to see than to read, when several decisions are needed at once, or to explain finished work. It opens a page in their browser and returns their answers.',
+      'Always use ask_on_page, not chat, for an explanation that takes more than a few sentences: how or why something works, a walkthrough, a commit or finished work, the results of a review or research. Also use it when someone has to choose between options that are easier to see than to read, or when several decisions are needed at once. Instructions from the person or their project come first. It opens a page in their browser and returns their answers.',
   },
 );
 
@@ -79,7 +79,7 @@ async function waitForAnswers(id, extra, browser) {
   if (answers.closed) {
     return result({
       status: 'closed',
-      next: 'The person closed the page without answering. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does.',
+      next: 'The page was closed without an answer. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does.',
     });
   }
   if (answers.level === undefined) return result({ status: 'answered', ...answers });

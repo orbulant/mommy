@@ -51,6 +51,7 @@ export const pageShape = {
   before: preview.optional().describe('How it is today. Use with `after`.'),
   after: preview.optional().describe('How it will be, or is now.'),
   questions: z.array(question).max(6).optional().describe('What to decide, all about one topic. Leave out for a page that only explains: the person can still send a note back.'),
+  explained: z.array(point).optional().describe('The steps or parts of an explanation, in reading order. For something that changes, use `changed`.'),
   changed: z.array(point).optional().describe('What changes for people using or maintaining it.'),
   unchanged: z.array(point).optional().describe('What stays the same that they might worry about.'),
   diagram: z.string().optional().describe('Mermaid source showing how it works.'),

@@ -1,5 +1,5 @@
 // Drives the built server the way a coding agent does. Run with `npm test`.
-import { after, before, test } from 'node:test';
+import { after, before, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { request } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { PageServer } from '../src/page-server.mjs';
 
 const trivia = [{ title: 'Why `inverse_of`?', terms: [{ term: 'inverse_of', from: 'Rails', meaning: 'Names the other side.' }] }];
 const config = mkdtempSync(join(tmpdir(), 'mommy-'));
@@ -66,6 +67,27 @@ test('a page open in two browsers stays open until both are closed, and the firs
   assert.equal((await call('wait_for_answers', { page_id: page.page_id })).notes, 'First');
 });
 
+test('a page whose browser crashed ends the wait after ten silent minutes', async () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  const pages = new PageServer();
+  const { id, url } = await pages.publish('<p>Hello</p>');
+  let outcome;
+  pages.answersFor(id).then((answers) => (outcome = answers));
+
+  await answer(url, { tab: 'a', closed: false });
+  mock.timers.tick(9 * 60_000);
+  assert.equal((await fetch(url, { method: 'HEAD' })).status, 200); // a tab checking in starts the count again
+  mock.timers.tick(9 * 60_000);
+  await sleep(0);
+  assert.equal(outcome, undefined);
+
+  mock.timers.tick(60_000);
+  await sleep(0);
+  assert.deepEqual(outcome, { closed: true });
+  assert.equal((await fetch(url, { method: 'HEAD' })).status, 423);
+  mock.timers.reset();
+});
+
 test('the link is reported as soon as the wait starts', async () => {
   const page = await open({});
   const messages = [];
@@ -80,10 +102,11 @@ test('options are numbered in the order they are ranked, however many there are'
 });
 
 test('text is escaped and mock-ups are sandboxed', async () => {
-  const { url } = await open({ intro: '<script>bad()</script> `code`', after: { type: 'html', content: '<b>x</b>' }, before: { type: 'code', content: 'a < b' } });
+  const { url } = await open({ explained: [{ title: 'First', detail: '<i>x</i>' }], intro: '<script>bad()</script> `code`', after: { type: 'html', content: '<b>x</b>' }, before: { type: 'code', content: 'a < b' } });
   const html = await (await fetch(url)).text();
 
-  assert.doesNotMatch(html, /<script>bad/);
+  assert.doesNotMatch(html, /<script>bad|<i>x/);
+  assert.match(html, /Step by step/);
   assert.match(html, /<code>code<\/code>/);
   assert.match(html, /<iframe sandbox="allow-scripts"/);
 });

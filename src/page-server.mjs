@@ -6,8 +6,14 @@ import { fileURLToPath } from 'node:url';
 
 const WEB_FILES = ['page.css', 'page.js', 'highlight.min.js', 'mermaid.min.js', 'icon.svg'];
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+// Open tabs ask for the page's status to learn that it was answered in another tab, or that the agent stopped waiting.
+const ANSWERED_STATUS = 410;
+const CLOSED_STATUS = 423;
 const MAX_ANSWER_BYTES = 1_000_000;
 const RELOAD_MILLISECONDS = 5000;
+// An open tab checks in every few seconds, or about once a minute in the background. A crashed one goes silent.
+const SILENCE_CHECK_MILLISECONDS = 30_000;
+const MAX_SILENT_CHECKS = 20;
 const webFolder = fileURLToPath(new URL('../web/', import.meta.url));
 
 async function readJson(request) {
@@ -24,13 +30,22 @@ function trackTab(page, { tab, closed }) {
   clearTimeout(page.closing);
   if (closed) page.tabs.delete(tab);
   else page.tabs.add(tab);
+  page.silenceCheck ??= setInterval(() => endIfSilent(page), SILENCE_CHECK_MILLISECONDS);
   // A reload reports its tab as closed too, then as open again.
   if (page.tabs.size === 0) page.closing = setTimeout(() => settle(page, { closed: true }), RELOAD_MILLISECONDS);
 }
 
+// Counts checks instead of comparing times, so a computer waking from sleep does not look like ten silent minutes.
+function endIfSilent(page) {
+  page.silentChecks += 1;
+  if (page.silentChecks >= MAX_SILENT_CHECKS) settle(page, { closed: true });
+}
+
 function settle(page, outcome) {
   clearTimeout(page.closing);
+  clearInterval(page.silenceCheck);
   page.isSettled = true;
+  page.status = outcome.closed ? CLOSED_STATUS : ANSWERED_STATUS;
   page.resolve(outcome);
 }
 
@@ -44,7 +59,7 @@ export class PageServer {
   async publish(html) {
     await this.#start();
     const id = randomBytes(16).toString('hex');
-    const page = { html, tabs: new Set() };
+    const page = { html, status: 200, silentChecks: 0, tabs: new Set() };
     page.answers = new Promise((resolve) => (page.resolve = resolve));
     this.#pages.set(id, page);
     return { id, url: `${this.#origin}/${id}` };
@@ -63,6 +78,7 @@ export class PageServer {
     this.starting ??= new Promise((resolve, reject) => {
       const server = createServer((request, response) => this.#handle(request, response));
       server.on('error', reject);
+      server.unref(); // the connection to the agent decides how long this process lives
       server.listen(0, '127.0.0.1', () => {
         this.#origin = `http://127.0.0.1:${server.address().port}`;
         resolve();
@@ -80,8 +96,8 @@ export class PageServer {
 
     const page = this.#pages.get(first);
     if (!page) return reply(404);
-    // Other tabs ask for this status to learn that the page was answered.
-    if (request.method !== 'POST') return reply(page.isSettled ? 410 : 200, 'text/html; charset=utf-8', page.html);
+    page.silentChecks = 0;
+    if (request.method !== 'POST') return reply(page.status, 'text/html; charset=utf-8', page.html);
     if (page.isSettled) return reply(409);
 
     try {

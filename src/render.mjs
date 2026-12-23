@@ -73,6 +73,7 @@ const sections = (page) =>
   [
     ['before-after', 'Before and after', page.before && page.after && `<div class="compare">${figure('Before', page.before)}${figure('After', page.after)}</div>`],
     ['choices', page.questions?.length === 1 ? 'Your choice' : 'Your choices', when(page.questions, (questions) => questions.map(renderQuestion).join(''))],
+    ['explained', 'Step by step', when(page.explained, renderPoints)],
     ['changed', 'What changes', when(page.changed, renderPoints)],
     ['unchanged', 'What stays the same', when(page.unchanged, renderPoints)],
     ['how', 'How it works', when(page.diagram, (content) => previewRenderers.diagram({ content }))],
