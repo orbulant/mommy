@@ -28051,7 +28051,7 @@ var StdioServerTransport = class {
 // package.json
 var package_default = {
   name: "mommy",
-  version: "0.1.0",
+  version: "0.1.1",
   private: !0,
   description: "An MCP server that lets coding agents explain choices on an interactive web page and get your answers back.",
   license: "MIT",
@@ -28309,7 +28309,9 @@ var WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50, PROGRESS_SECOND
   }
 ), askDescription = () => `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
 
-Write every word of the page for this reader. ${describeLevel(level)}`;
+Write every word of the page for this reader. ${describeLevel(level)}
+
+At every level: name the thing instead of writing "it" or a label you made up. Use full sentences, not arrows or fragments. Say plainly when something failed, was skipped or is a guess.`;
 function changeLevel(newLevel) {
   if (!LEVELS[newLevel]) throw new Error(`Unknown level: ${newLevel}`);
   level = newLevel, saveLevel(level), askOnPage.update({ description: askDescription() });

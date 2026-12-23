@@ -27,7 +27,9 @@ const server = new McpServer(
 const askDescription = () =>
   `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
 
-Write every word of the page for this reader. ${describeLevel(level)}`;
+Write every word of the page for this reader. ${describeLevel(level)}
+
+At every level: name the thing instead of writing "it" or a label you made up. Use full sentences, not arrows or fragments. Say plainly when something failed, was skipped or is a guess.`;
 
 function changeLevel(newLevel) {
   if (!LEVELS[newLevel]) throw new Error(`Unknown level: ${newLevel}`);
