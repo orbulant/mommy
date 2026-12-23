@@ -1,0 +1,131 @@
+<p align="center">
+  <img src="assets/banner.png" alt="mommy: your coding agent explains the options, you click the one you want" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/orbulant/mommy/actions/workflows/ci.yml"><img src="https://github.com/orbulant/mommy/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/orbulant/mommy?color=5b35e8" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A5%2020-17784a?logo=nodedotjs&logoColor=white" alt="Node.js 20 or newer">
+  <img src="https://img.shields.io/badge/MCP-server-1b1a26" alt="MCP server">
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
+</p>
+
+Coding agents ask you to choose from a wall of text. **mommy** gives them a better way to ask: a page in your browser with mock-ups you can try, honest trade-offs, a recommendation, and a short lesson on the parts you may have forgotten. Click **Confirm** and the agent carries on with your answer.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/page-dark.png">
+  <img src="assets/page-light.png" alt="A page asking which sign-in to build, with two working mock-ups, their pros and cons, and a Confirm button">
+</picture>
+
+## Install
+
+You need [Node.js](https://nodejs.org) 20 or newer and [git](https://git-scm.com). The installer checks both, then adds mommy to every agent it finds: Claude Code, Codex, Gemini CLI and GitHub Copilot CLI.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/orbulant/mommy/main/install.sh | bash
+```
+
+Restart your agent and ask: *"Use mommy to help me choose how people sign in."*
+
+<details>
+<summary>Install in Claude Code by hand</summary>
+
+```
+/plugin marketplace add orbulant/mommy
+/plugin install mommy@mommy
+```
+
+</details>
+
+<details>
+<summary>Install in any other MCP client</summary>
+
+```bash
+git clone https://github.com/orbulant/mommy.git ~/.mommy
+```
+
+Then add this to the client's MCP settings, with your own full path:
+
+```json
+{ "mcpServers": { "mommy": { "command": "node", "args": ["/full/path/to/.mommy/dist/server.mjs"] } } }
+```
+
+</details>
+
+<details>
+<summary>Uninstall</summary>
+
+Run the lines for the agents you use, then delete the shared copy:
+
+```bash
+claude plugin uninstall mommy@mommy
+codex mcp remove mommy
+gemini mcp remove -s user mommy
+copilot mcp remove mommy
+rm -rf ~/.mommy
+```
+
+</details>
+
+## What is on a page
+
+Every page uses the same order, so you always know where to look. The agent leaves out what it does not need.
+
+| Section | What it tells you |
+| --- | --- |
+| **Before and after** | How it is today, and how it will be |
+| **Your choices** | Options with previews, pros, cons and a recommendation. You can always type something else |
+| **What changes** and **what stays the same** | The effect on people, and what you need not worry about |
+| **How it works** | A diagram |
+| **Checks and risks** | What was tested, and what was not |
+| **Good to know** | Why the code is written that way, and which library each unfamiliar word comes from |
+
+## How it works
+
+```mermaid
+sequenceDiagram
+  participant A as Coding agent
+  participant M as mommy
+  participant Y as You
+  A->>M: ask_on_page (options, previews, trivia)
+  M->>Y: Opens a page in your browser
+  Y->>M: Pick, add a note, Confirm
+  M->>A: { "answers": { "method": "Email link" }, "notes": "" }
+```
+
+The agent sends plain data and mommy draws the page, so any agent that speaks [MCP](https://modelcontextprotocol.io) can use it. There are two tools:
+
+- **`ask_on_page`** opens a page and waits for your answers.
+- **`wait_for_answers`** keeps waiting, for agents that limit how long a tool may run.
+
+## Private by default
+
+- Pages are served from your own computer, at a random address that other websites cannot guess.
+- mommy has no account, no tracking and no cloud. Diagrams and code colours work offline.
+- Mock-ups run in a sandbox, so they cannot press Confirm for you.
+- Pages disappear when the agent's session ends.
+
+## Settings
+
+Set these as environment variables for the MCP server.
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `MOMMY_OPEN` | `1` | Set to `0` to get a link instead of opening the browser |
+| `MOMMY_WAIT_SECONDS` | `50` (one day in Claude Code) | How long one tool call waits before it reports "still waiting" |
+
+On a remote machine over SSH, the agent gives you the link. Forward its port to open it.
+
+## Contributing
+
+```bash
+npm install
+npm run demo   # opens the page in the screenshot
+npm test       # builds, then drives the server like an agent does
+```
+
+Commit `dist/` with your change: people install mommy straight from this repository.
+
+## Licence
+
+[MIT](LICENSE). mommy includes [Mermaid](https://mermaid.js.org) and [highlight.js](https://highlightjs.org), with their licences in [`web/`](web), and the packages listed in [`dist/LICENSES.txt`](dist/LICENSES.txt).

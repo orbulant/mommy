@@ -1,0 +1,62 @@
+// Drives the built server the way a coding agent does. Run with `npm test`.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+const trivia = [{ title: 'Why `inverse_of`?', terms: [{ term: 'inverse_of', from: 'Rails', meaning: 'Names the other side.' }] }];
+const client = new Client({ name: 'test', version: '1.0.0' });
+
+before(() =>
+  client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['dist/server.mjs'],
+      env: { ...process.env, MOMMY_OPEN: '0', MOMMY_WAIT_SECONDS: '1' },
+    }),
+  ),
+);
+after(() => client.close());
+
+const call = async (name, args) => {
+  const { content, isError } = await client.callTool({ name, arguments: args });
+  return isError ? { error: content[0].text } : JSON.parse(content[0].text);
+};
+const open = (page) => call('ask_on_page', { title: 'Pick a colour', trivia, ...page });
+const answer = (url, body) => fetch(url, { method: 'POST', body: JSON.stringify(body) });
+
+test('returns the answers given on the page', async () => {
+  const page = await open({ questions: [{ id: 'colour', question: 'Which?', options: [{ label: 'Red', summary: 'Warm' }, { label: 'Blue', summary: 'Cool' }] }] });
+  assert.equal(page.status, 'waiting');
+  assert.equal((await call('wait_for_answers', { page_id: page.page_id })).status, 'waiting');
+
+  assert.equal((await answer(page.url, { answers: { colour: 'Red' }, notes: 'Thanks' })).status, 204);
+  assert.equal((await answer(page.url, { answers: { colour: 'Blue' }, notes: '' })).status, 409);
+  assert.deepEqual(await call('wait_for_answers', { page_id: page.page_id }), { status: 'answered', answers: { colour: 'Red' }, notes: 'Thanks' });
+});
+
+test('text is escaped and mock-ups are sandboxed', async () => {
+  const { url } = await open({ intro: '<script>bad()</script> `code`', after: { type: 'html', content: '<b>x</b>' }, before: { type: 'code', content: 'a < b' } });
+  const html = await (await fetch(url)).text();
+
+  assert.doesNotMatch(html, /<script>bad/);
+  assert.match(html, /<code>code<\/code>/);
+  assert.match(html, /<iframe sandbox="allow-scripts"/);
+});
+
+test('other websites cannot read or answer a page', async () => {
+  const { url } = await open({});
+  const { port, pathname, origin } = new URL(url);
+  const status = (path, headers) => new Promise((resolve) => request({ host: '127.0.0.1', port, path, headers }, (response) => resolve(response.resume().statusCode)).end());
+
+  assert.equal((await answer(`${origin}/guess`, {})).status, 404);
+  assert.equal(await status(pathname, { host: 'evil.example' }), 403);
+  assert.equal(await status('/web/../package.json'), 404);
+});
+
+test('mistakes come back as errors the agent can fix', async () => {
+  assert.match((await call('ask_on_page', { title: 'No trivia' })).error, /trivia/);
+  assert.match((await open({ before: { type: 'image', content: '/etc/hosts' }, after: { type: 'code', content: '' } })).error, /Not an image/);
+  assert.match((await call('wait_for_answers', { page_id: 'nope' })).error, /Unknown page_id/);
+});

@@ -1,0 +1,10 @@
+{
+  "name": "mommy",
+  "version": "0.1.0",
+  "description": "Your coding agent explains the options on an interactive page, recommends one, teaches you the unfamiliar parts, and carries on with what you pick.",
+  "author": { "name": "orbulant", "url": "https://github.com/orbulant" },
+  "homepage": "https://github.com/orbulant/mommy",
+  "repository": "https://github.com/orbulant/mommy",
+  "license": "MIT",
+  "keywords": ["mcp", "decisions", "explain", "mockups", "learning"]
+}

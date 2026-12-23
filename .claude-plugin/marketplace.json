@@ -1,0 +1,6 @@
+{
+  "name": "mommy",
+  "description": "Your coding agent explains the options on an interactive page, recommends one, teaches you the unfamiliar parts, and carries on with what you pick.",
+  "owner": { "name": "orbulant" },
+  "plugins": [{ "name": "mommy", "source": "./", "description": "Your coding agent explains the options on an interactive page, recommends one, teaches you the unfamiliar parts, and carries on with what you pick." }]
+}

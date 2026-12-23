@@ -1,0 +1,48 @@
+{
+  "title": "How should people sign in?",
+  "intro": "The app has no accounts yet. This decides what people see first, and how much we have to look after.",
+  "questions": [
+    {
+      "id": "method",
+      "question": "Which sign-in should we build?",
+      "help": "Try each one: the previews work.",
+      "options": [
+        {
+          "label": "Email link",
+          "summary": "People type their email and click the link we send. There are no passwords to forget or leak.",
+          "pros": ["Nothing secret to store", "Smallest amount of code"],
+          "cons": ["Slower if the email takes a while"],
+          "recommended": true,
+          "preview": { "type": "html", "content": "<style>.c{padding:26px;display:grid;gap:10px;background:#f6f7fb}b{font-size:17px}input,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #cfd3e2;min-width:0}button{background:#1f6feb;color:#fff;border:0}</style><div class=c><b>Welcome back</b><input value='sam@example.com' aria-label=Email><button onclick=\"this.textContent='Check your inbox'\">Email me a link</button></div>" }
+        },
+        {
+          "label": "Password",
+          "summary": "The familiar form. We also have to build password resets and protect the stored passwords.",
+          "pros": ["Everyone knows it", "Works without email access"],
+          "cons": ["Resets, rules and rate limits to build", "A leak would be serious"],
+          "preview": { "type": "html", "content": "<style>.c{padding:26px;display:grid;gap:10px;background:#f6f7fb}b{font-size:17px}input,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #cfd3e2;min-width:0}button{background:#1f6feb;color:#fff;border:0}</style><div class=c><b>Welcome back</b><input value='sam@example.com' aria-label=Email><input type=password value=password aria-label=Password><button onclick=\"this.textContent='Signed in'\">Sign in</button></div>" }
+        }
+      ]
+    }
+  ],
+  "diagram": "sequenceDiagram\n  actor P as Person\n  participant A as App\n  participant E as Email\n  P->>A: Types their email\n  A->>E: Sends a link that works once\n  P->>A: Clicks the link\n  A->>P: Signed in",
+  "unchanged": [
+    { "title": "Public pages", "detail": "Anyone can still read them without an account." }
+  ],
+  "trivia": [
+    {
+      "title": "Why does Rails have a method just for expiring links?",
+      "code": "class User < ApplicationRecord\n  generates_token_for :sign_in, expires_in: 15.minutes do\n    last_sign_in_at\n  end\nend",
+      "language": "ruby",
+      "where": "app/models/user.rb",
+      "terms": [
+        { "term": "generates_token_for", "from": "Rails 7.1+", "meaning": "Makes a signed token with the user's id inside. Nothing is saved in the database, so there is no tokens table to clean up." },
+        { "term": "the block", "from": "Rails", "meaning": "Its value is baked into the token. Signing in changes `last_sign_in_at`, so the old link stops working. Without the block, a link would work again and again until it expires." }
+      ]
+    },
+    {
+      "title": "Why must the link not sign people in straight away?",
+      "explanation": "Some email apps open every link to check it for viruses. That would use up a link that works once. Show a page with a button instead, and sign in when it is pressed."
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+const form = document.querySelector('form');
+const status = form.querySelector('footer [role="status"]');
+const button = form.querySelector('footer button');
+const questions = [...form.querySelectorAll('fieldset')];
+const mockUps = [...document.querySelectorAll('iframe')];
+
+const isAnswered = (question) => [...question.elements].some((field) => (/radio|checkbox/.test(field.type) ? field.checked && field.value : field.name && field.value.trim()));
+
+function showProgress() {
+  const answered = questions.filter(isAnswered).length;
+  status.textContent = questions.length ? `${answered} of ${questions.length} answered` : '';
+  button.disabled = answered < questions.length;
+}
+
+// Typing in "Something else" picks it and becomes its value.
+function useOtherText(field) {
+  const choice = field.previousElementSibling;
+  choice.value = field.value.trim();
+  choice.checked = Boolean(choice.value);
+}
+
+function collectAnswers() {
+  const data = new FormData(form);
+  const { notes } = Object.fromEntries(data);
+  const names = [...new Set(data.keys())].filter((name) => name !== 'notes');
+  const isList = (name) => form.querySelector(`input[type="checkbox"][name="${CSS.escape(name)}"]`);
+  return { answers: Object.fromEntries(names.map((name) => [name, isList(name) ? data.getAll(name).filter(Boolean) : data.get(name)])), notes };
+}
+
+async function send(event) {
+  event.preventDefault();
+  button.disabled = true;
+  try {
+    const response = await fetch(location.pathname, { method: 'POST', body: JSON.stringify(collectAnswers()) });
+    if (!response.ok) throw new Error(response.status);
+    status.textContent = 'Sent. You can go back to your agent.';
+    form.classList.add('is-sent');
+  } catch {
+    status.textContent = 'Not sent: this page was already answered or has lost its connection. Reply to your agent directly.';
+    button.disabled = false;
+  }
+}
+
+function fitMockUp({ source, data }) {
+  const frame = mockUps.find((iframe) => iframe.contentWindow === source);
+  if (frame && Number.isFinite(data?.mockHeight)) frame.style.height = `${Math.min(data.mockHeight, 640)}px`;
+}
+
+addEventListener('message', fitMockUp);
+mockUps.forEach((iframe) => iframe.contentWindow.postMessage('height?', '*')); // for those that loaded before this script
+form.addEventListener('input', ({ target }) => {
+  if (target.matches('[data-other]')) useOtherText(target);
+  showProgress();
+});
+form.addEventListener('submit', send);
+showProgress();
+
+document.querySelectorAll('pre code').forEach((block) => hljs.highlightElement(block));
+mermaid.initialize({ startOnLoad: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'neutral' });
+mermaid.run({ suppressErrors: true });

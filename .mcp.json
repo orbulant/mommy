@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mommy": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.mjs"],
+      "env": { "MOMMY_WAIT_SECONDS": "86400" }
+    }
+  }
+}
