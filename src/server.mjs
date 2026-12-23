@@ -74,6 +74,12 @@ async function waitForAnswers(id, extra) {
   clearTimeout(timer);
   stopProgress();
   if (!answers) return stillWaiting(id, true);
+  if (answers.closed) {
+    return result({
+      status: 'closed',
+      next: 'The person closed the page without answering. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does.',
+    });
+  }
   if (answers.level === undefined) return result({ status: 'answered', ...answers });
 
   changeLevel(answers.level);

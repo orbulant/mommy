@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
 </p>
 
-Coding agents ask you to choose from a wall of text. **mommy** gives them a better way to ask: a page in your browser with mock-ups you can try, honest trade-offs, a recommendation, and a short lesson on the parts you may have forgotten. Click **Confirm** and the agent carries on with your answer.
+Coding agents ask you to choose from a wall of text. **mommy** gives them a better way to ask: a page in your browser with mock-ups you can try, honest trade-offs, a recommendation, and a short lesson on the parts you may have forgotten. Click **Confirm** and the agent carries on with your answer. Close the page instead, and it carries on in chat.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/page-dark.png">
@@ -19,7 +19,7 @@ Coding agents ask you to choose from a wall of text. **mommy** gives them a bett
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20 or newer and [git](https://git-scm.com). The installer checks both, then adds mommy to every agent it finds: Claude Code, Codex, Gemini CLI and GitHub Copilot CLI.
+mommy works on its own: no other plugin or MCP server is needed. You need [Node.js](https://nodejs.org) 20 or newer and [git](https://git-scm.com). The installer checks both, then adds mommy to every agent it finds: Claude Code, Codex, Gemini CLI and GitHub Copilot CLI.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/orbulant/mommy/main/install.sh | bash

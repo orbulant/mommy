@@ -28130,12 +28130,15 @@ import { readFileSync as readFileSync2 } from "node:fs";
 import { createServer } from "node:http";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-var WEB_FILES = ["page.css", "page.js", "highlight.min.js", "mermaid.min.js", "icon.svg"], TYPES = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" }, MAX_ANSWER_BYTES = 1e6, webFolder = fileURLToPath(new URL("../web/", import.meta.url));
+var WEB_FILES = ["page.css", "page.js", "highlight.min.js", "mermaid.min.js", "icon.svg"], TYPES = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" }, MAX_ANSWER_BYTES = 1e6, RELOAD_MILLISECONDS = 5e3, webFolder = fileURLToPath(new URL("../web/", import.meta.url));
 async function readJson(request) {
   let body = "";
   for await (let chunk of request)
     if (body += chunk, body.length > MAX_ANSWER_BYTES) throw new Error("Answer too large");
   return JSON.parse(body);
+}
+function settle2(page, outcome) {
+  clearTimeout(page.closing), page.isSettled = !0, page.resolve(outcome);
 }
 var PageServer = class {
   #pages = /* @__PURE__ */ new Map();
@@ -28143,9 +28146,9 @@ var PageServer = class {
   async publish(html) {
     await this.#start();
     let id = randomBytes(16).toString("hex"), page = { html };
-    return page.answers = new Promise((resolve) => page.answer = resolve), this.#pages.set(id, page), { id, url: `${this.#origin}/${id}` };
+    return page.answers = new Promise((resolve) => page.resolve = resolve), this.#pages.set(id, page), { id, url: `${this.#origin}/${id}` };
   }
-  // The answers, or undefined for an unknown page.
+  // What the person sent, `{ closed: true }` if they closed the page, or undefined for an unknown page.
   answersFor(id) {
     return this.#pages.get(id)?.answers;
   }
@@ -28168,9 +28171,10 @@ var PageServer = class {
     let page = this.#pages.get(first);
     if (!page) return reply(404);
     if (request.method !== "POST") return reply(200, "text/html; charset=utf-8", page.html);
-    if (page.isAnswered) return reply(409);
+    if (page.isSettled) return reply(409);
     try {
-      page.answer(await readJson(request)), page.isAnswered = !0, reply(204);
+      let sent = await readJson(request);
+      clearTimeout(page.closing), sent.closed ? page.closing = setTimeout(() => settle2(page, { closed: !0 }), RELOAD_MILLISECONDS) : sent.closed === void 0 && settle2(page, sent), reply(204);
     } catch {
       reply(400);
     }
@@ -28293,7 +28297,7 @@ var preview = external_exports.object({
   intro: external_exports.string().optional().describe("Why it matters, in one or two sentences."),
   before: preview.optional().describe("How it is today. Use with `after`."),
   after: preview.optional().describe("How it will be, or is now."),
-  questions: external_exports.array(question).max(6).optional().describe("What to decide. Leave out for a page that only explains: the person can still send a note back."),
+  questions: external_exports.array(question).max(6).optional().describe("What to decide, all about one topic. Leave out for a page that only explains: the person can still send a note back."),
   changed: external_exports.array(point).optional().describe("What changes for people using or maintaining it."),
   unchanged: external_exports.array(point).optional().describe("What stays the same that they might worry about."),
   diagram: external_exports.string().optional().describe("Mermaid source showing how it works."),
@@ -28335,7 +28339,10 @@ async function waitForAnswers(id, extra) {
   let stopProgress = reportProgress(extra), timer, timeUp = new Promise((resolve) => {
     timer = setTimeout(resolve, WAIT_SECONDS * 1e3), extra.signal.addEventListener("abort", resolve);
   }), answers = await Promise.race([pages.answersFor(id), timeUp]);
-  return clearTimeout(timer), stopProgress(), answers ? answers.level === void 0 ? result({ status: "answered", ...answers }) : (changeLevel(answers.level), result({ status: "rewrite", next: "The person asked for this page at another level. Write it again for this reader and call ask_on_page.", reader: describeLevel(level) })) : stillWaiting(id, !0);
+  return clearTimeout(timer), stopProgress(), answers ? answers.closed ? result({
+    status: "closed",
+    next: "The person closed the page without answering. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does."
+  }) : answers.level === void 0 ? result({ status: "answered", ...answers }) : (changeLevel(answers.level), result({ status: "rewrite", next: "The person asked for this page at another level. Write it again for this reader and call ask_on_page.", reader: describeLevel(level) })) : stillWaiting(id, !0);
 }
 var askOnPage = server.registerTool(
   "ask_on_page",

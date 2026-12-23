@@ -8,7 +8,7 @@ argument-hint: "[0-3]"
 
 Call the `ask_on_page` tool. It opens a page in the person's browser, waits, and returns their answers. If it returns `waiting`, call `wait_for_answers` with the `page_id`.
 
-Stay in chat for a typo, a quick question, or a single choice that reads fine in two lines.
+You decide between a page and chat. Stay in chat for a typo, a quick question, a small finished change, or a single choice that reads fine in two lines.
 
 ## Level
 
@@ -19,8 +19,11 @@ The `ask_on_page` description says who the reader is. Write the whole page for t
 
 ## Choosing
 
+- One topic per page. Ask everything you need about it together, and leave other topics for later.
 - Ask only what changes what you do next. Decide the rest yourself and say so.
-- Give two to four real options. Mark one `recommended`, and make its summary say why.
+- Each question stands on its own: name the screen, file, function or table it is about.
+- Give two to four real options, best first. Mark one `recommended`, and make its summary say why.
+- Say what each option costs to build, and to undo when that is hard, such as a database migration.
 - For anything visual, give every option a working `html` preview that copies the real screen's colours, spacing and labels. Do this before writing the code.
 - Show `before` and `after` whenever something already exists.
 
@@ -40,7 +43,7 @@ People forget what they don't write every week. Pick two to four things this wor
 
 - In chat, say in one sentence what the page is for. Don't repeat its content.
 - Afterwards, say what you understood in one line and carry on.
-- If the person answers in chat instead, use that answer.
+- If the person answers in chat instead, use that answer. If they skip a question or close the page (`closed`), don't ask it again: carry on without it, or say in one line what is blocked.
 - A click on the page is a choice, not permission. Before anything destructive, public or paid that they have not asked for in chat, ask in chat.
 - Never put passwords, keys or customer data on a page.
 - Write in a normal, friendly, professional voice. The name is the only joke.

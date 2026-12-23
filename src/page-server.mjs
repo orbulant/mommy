@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const WEB_FILES = ['page.css', 'page.js', 'highlight.min.js', 'mermaid.min.js', 'icon.svg'];
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
 const MAX_ANSWER_BYTES = 1_000_000;
+const RELOAD_MILLISECONDS = 5000;
 const webFolder = fileURLToPath(new URL('../web/', import.meta.url));
 
 async function readJson(request) {
@@ -16,6 +17,12 @@ async function readJson(request) {
     if (body.length > MAX_ANSWER_BYTES) throw new Error('Answer too large');
   }
   return JSON.parse(body);
+}
+
+function settle(page, outcome) {
+  clearTimeout(page.closing);
+  page.isSettled = true;
+  page.resolve(outcome);
 }
 
 // Serves pages on this computer only. Any website open in the browser can also send requests to a local
@@ -29,12 +36,12 @@ export class PageServer {
     await this.#start();
     const id = randomBytes(16).toString('hex');
     const page = { html };
-    page.answers = new Promise((resolve) => (page.answer = resolve));
+    page.answers = new Promise((resolve) => (page.resolve = resolve));
     this.#pages.set(id, page);
     return { id, url: `${this.#origin}/${id}` };
   }
 
-  // The answers, or undefined for an unknown page.
+  // What the person sent, `{ closed: true }` if they closed the page, or undefined for an unknown page.
   answersFor(id) {
     return this.#pages.get(id)?.answers;
   }
@@ -65,12 +72,14 @@ export class PageServer {
     const page = this.#pages.get(first);
     if (!page) return reply(404);
     if (request.method !== 'POST') return reply(200, 'text/html; charset=utf-8', page.html);
-
-    if (page.isAnswered) return reply(409);
+    if (page.isSettled) return reply(409);
 
     try {
-      page.answer(await readJson(request));
-      page.isAnswered = true;
+      const sent = await readJson(request);
+      // A reload reports the page as closed too, then as open again.
+      clearTimeout(page.closing);
+      if (sent.closed) page.closing = setTimeout(() => settle(page, { closed: true }), RELOAD_MILLISECONDS);
+      else if (sent.closed === undefined) settle(page, sent);
       reply(204);
     } catch {
       reply(400);
