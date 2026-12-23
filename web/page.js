@@ -37,7 +37,7 @@ async function send(content, confirmation) {
     status.textContent = confirmation;
     form.classList.add('is-sent');
   } catch {
-    status.textContent = 'Not sent: this page was already answered or has lost its connection. Reply to your agent directly.';
+    status.textContent = 'Not sent: this page was already answered or closed, or has lost its connection. Reply to your agent directly.';
     button.disabled = false;
   }
 }
@@ -48,6 +48,9 @@ function fitMockUp({ source, data }) {
 }
 
 addEventListener('message', fitMockUp);
+const tellClosed = (closed) => navigator.sendBeacon(location.pathname, JSON.stringify({ closed }));
+addEventListener('pageshow', () => tellClosed(false));
+addEventListener('pagehide', () => tellClosed(true));
 mockUps.forEach((iframe) => iframe.contentWindow.postMessage('height?', '*')); // for those that loaded before this script
 form.addEventListener('input', ({ target }) => {
   if (target.matches('[data-other]')) useOtherText(target);

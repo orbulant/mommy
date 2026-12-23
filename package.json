@@ -1,6 +1,6 @@
 {
   "name": "mommy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "An MCP server that lets coding agents explain choices on an interactive web page and get your answers back.",
   "license": "MIT",

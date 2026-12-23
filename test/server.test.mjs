@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { request } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -38,6 +39,17 @@ test('returns the answers given on the page', async () => {
   assert.equal((await answer(page.url, { answers: { colour: 'Red' }, notes: 'Thanks' })).status, 204);
   assert.equal((await answer(page.url, { answers: { colour: 'Blue' }, notes: '' })).status, 409);
   assert.deepEqual(await call('wait_for_answers', { page_id: page.page_id }), { status: 'answered', answers: { colour: 'Red' }, notes: 'Thanks' });
+});
+
+test('a closed page ends the wait, a reloaded one does not', async () => {
+  const [closed, reloaded] = [await open({}), await open({})];
+  await Promise.all([answer(closed.url, { closed: true }), answer(reloaded.url, { closed: true })]);
+  await answer(reloaded.url, { closed: false });
+  await sleep(5500);
+
+  assert.equal((await call('wait_for_answers', { page_id: closed.page_id })).status, 'closed');
+  assert.equal((await answer(closed.url, { answers: {} })).status, 409);
+  assert.equal((await call('wait_for_answers', { page_id: reloaded.page_id })).status, 'waiting');
 });
 
 test('text is escaped and mock-ups are sandboxed', async () => {
