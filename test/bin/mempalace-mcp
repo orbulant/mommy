@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Stands in for MemPalace in the tests: the same three tools, kept in a JSON file. Its first save is refused, as if an import were running.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+
+const file = process.env.FAKE_PALACE;
+const read = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined);
+const write = (drawers) => writeFileSync(file, JSON.stringify(drawers));
+const reply = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
+const server = new McpServer({ name: 'fake', version: '1.0.0' });
+const tool = (name, inputSchema, run) => server.registerTool(`mempalace_${name}`, { inputSchema }, run);
+
+tool('add_drawer', { wing: z.string(), room: z.string(), content: z.string(), added_by: z.string() }, ({ wing, room, content }) => {
+  const drawers = read();
+  write(drawers ? [...drawers, { drawer_id: `drawer_${drawers.length}`, wing, room, content, metadata: { filed_at: new Date().toISOString() } }] : []);
+  return reply(drawers ? { success: true } : { success: false, error: 'Peer MCP writer active' });
+});
+tool('list_drawers', { wing: z.string(), room: z.string(), limit: z.number(), offset: z.number() }, ({ wing, room, limit, offset }) => {
+  if (!read()) return reply({ error: 'Chroma database missing' });
+  const found = read().filter((drawer) => drawer.wing === wing && drawer.room === room);
+  const drawers = found.slice(offset, offset + limit).map(({ content, ...drawer }) => drawer);
+  return reply({ drawers, total: found.length, count: drawers.length });
+});
+tool('get_drawers', { drawer_ids: z.array(z.string()) }, ({ drawer_ids: ids }) => reply({ results: ids.map((id) => read().find((drawer) => drawer.drawer_id === id)) }));
+
+await server.connect(new StdioServerTransport());

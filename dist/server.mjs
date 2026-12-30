@@ -5,6 +5,12 @@ var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf, __hasOwnProp = Object.prototype.hasOwnProperty;
+var __require = /* @__PURE__ */ ((x) => typeof require < "u" ? require : typeof Proxy < "u" ? new Proxy(x, {
+  get: (a, b) => (typeof require < "u" ? require : a)[b]
+}) : x)(function(x) {
+  if (typeof require < "u") return require.apply(this, arguments);
+  throw Error('Dynamic require of "' + x + '" is not supported');
+});
 var __commonJS = (cb, mod) => function() {
   try {
     return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -206,9 +212,9 @@ var require_scope = __commonJS({
       }
     };
     exports.ValueScopeName = ValueScopeName;
-    var line = (0, code_1._)`\n`, ValueScope = class extends Scope {
+    var line2 = (0, code_1._)`\n`, ValueScope = class extends Scope {
       constructor(opts) {
-        super(opts), this._values = {}, this._scope = opts.scope, this.opts = { ...opts, _n: opts.lines ? line : code_1.nil };
+        super(opts), this._values = {}, this._scope = opts.scope, this.opts = { ...opts, _n: opts.lines ? line2 : code_1.nil };
       }
       get() {
         return this._scope;
@@ -5431,6 +5437,403 @@ var require_dist = __commonJS({
   }
 });
 
+// node_modules/isexe/windows.js
+var require_windows = __commonJS({
+  "node_modules/isexe/windows.js"(exports, module) {
+    module.exports = isexe;
+    isexe.sync = sync;
+    var fs = __require("fs");
+    function checkPathExt(path, options) {
+      var pathext = options.pathExt !== void 0 ? options.pathExt : process.env.PATHEXT;
+      if (!pathext || (pathext = pathext.split(";"), pathext.indexOf("") !== -1))
+        return !0;
+      for (var i = 0; i < pathext.length; i++) {
+        var p = pathext[i].toLowerCase();
+        if (p && path.substr(-p.length).toLowerCase() === p)
+          return !0;
+      }
+      return !1;
+    }
+    function checkStat(stat, path, options) {
+      return !stat.isSymbolicLink() && !stat.isFile() ? !1 : checkPathExt(path, options);
+    }
+    function isexe(path, options, cb) {
+      fs.stat(path, function(er, stat) {
+        cb(er, er ? !1 : checkStat(stat, path, options));
+      });
+    }
+    function sync(path, options) {
+      return checkStat(fs.statSync(path), path, options);
+    }
+  }
+});
+
+// node_modules/isexe/mode.js
+var require_mode = __commonJS({
+  "node_modules/isexe/mode.js"(exports, module) {
+    module.exports = isexe;
+    isexe.sync = sync;
+    var fs = __require("fs");
+    function isexe(path, options, cb) {
+      fs.stat(path, function(er, stat) {
+        cb(er, er ? !1 : checkStat(stat, options));
+      });
+    }
+    function sync(path, options) {
+      return checkStat(fs.statSync(path), options);
+    }
+    function checkStat(stat, options) {
+      return stat.isFile() && checkMode(stat, options);
+    }
+    function checkMode(stat, options) {
+      var mod = stat.mode, uid = stat.uid, gid = stat.gid, myUid = options.uid !== void 0 ? options.uid : process.getuid && process.getuid(), myGid = options.gid !== void 0 ? options.gid : process.getgid && process.getgid(), u = parseInt("100", 8), g = parseInt("010", 8), o = parseInt("001", 8), ug = u | g, ret = mod & o || mod & g && gid === myGid || mod & u && uid === myUid || mod & ug && myUid === 0;
+      return ret;
+    }
+  }
+});
+
+// node_modules/isexe/index.js
+var require_isexe = __commonJS({
+  "node_modules/isexe/index.js"(exports, module) {
+    var fs = __require("fs"), core;
+    process.platform === "win32" || global.TESTING_WINDOWS ? core = require_windows() : core = require_mode();
+    module.exports = isexe;
+    isexe.sync = sync;
+    function isexe(path, options, cb) {
+      if (typeof options == "function" && (cb = options, options = {}), !cb) {
+        if (typeof Promise != "function")
+          throw new TypeError("callback not provided");
+        return new Promise(function(resolve, reject) {
+          isexe(path, options || {}, function(er, is) {
+            er ? reject(er) : resolve(is);
+          });
+        });
+      }
+      core(path, options || {}, function(er, is) {
+        er && (er.code === "EACCES" || options && options.ignoreErrors) && (er = null, is = !1), cb(er, is);
+      });
+    }
+    function sync(path, options) {
+      try {
+        return core.sync(path, options || {});
+      } catch (er) {
+        if (options && options.ignoreErrors || er.code === "EACCES")
+          return !1;
+        throw er;
+      }
+    }
+  }
+});
+
+// node_modules/which/which.js
+var require_which = __commonJS({
+  "node_modules/which/which.js"(exports, module) {
+    var isWindows = process.platform === "win32" || process.env.OSTYPE === "cygwin" || process.env.OSTYPE === "msys", path = __require("path"), COLON = isWindows ? ";" : ":", isexe = require_isexe(), getNotFoundError = (cmd) => Object.assign(new Error(`not found: ${cmd}`), { code: "ENOENT" }), getPathInfo = (cmd, opt) => {
+      let colon = opt.colon || COLON, pathEnv = cmd.match(/\//) || isWindows && cmd.match(/\\/) ? [""] : [
+        // windows always checks the cwd first
+        ...isWindows ? [process.cwd()] : [],
+        ...(opt.path || process.env.PATH || /* istanbul ignore next: very unusual */
+        "").split(colon)
+      ], pathExtExe = isWindows ? opt.pathExt || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM" : "", pathExt = isWindows ? pathExtExe.split(colon) : [""];
+      return isWindows && cmd.indexOf(".") !== -1 && pathExt[0] !== "" && pathExt.unshift(""), {
+        pathEnv,
+        pathExt,
+        pathExtExe
+      };
+    }, which = (cmd, opt, cb) => {
+      typeof opt == "function" && (cb = opt, opt = {}), opt || (opt = {});
+      let { pathEnv, pathExt, pathExtExe } = getPathInfo(cmd, opt), found = [], step = (i) => new Promise((resolve, reject) => {
+        if (i === pathEnv.length)
+          return opt.all && found.length ? resolve(found) : reject(getNotFoundError(cmd));
+        let ppRaw = pathEnv[i], pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw, pCmd = path.join(pathPart, cmd), p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
+        resolve(subStep(p, i, 0));
+      }), subStep = (p, i, ii) => new Promise((resolve, reject) => {
+        if (ii === pathExt.length)
+          return resolve(step(i + 1));
+        let ext = pathExt[ii];
+        isexe(p + ext, { pathExt: pathExtExe }, (er, is) => {
+          if (!er && is)
+            if (opt.all)
+              found.push(p + ext);
+            else
+              return resolve(p + ext);
+          return resolve(subStep(p, i, ii + 1));
+        });
+      });
+      return cb ? step(0).then((res) => cb(null, res), cb) : step(0);
+    }, whichSync = (cmd, opt) => {
+      opt = opt || {};
+      let { pathEnv, pathExt, pathExtExe } = getPathInfo(cmd, opt), found = [];
+      for (let i = 0; i < pathEnv.length; i++) {
+        let ppRaw = pathEnv[i], pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw, pCmd = path.join(pathPart, cmd), p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
+        for (let j = 0; j < pathExt.length; j++) {
+          let cur = p + pathExt[j];
+          try {
+            if (isexe.sync(cur, { pathExt: pathExtExe }))
+              if (opt.all)
+                found.push(cur);
+              else
+                return cur;
+          } catch {
+          }
+        }
+      }
+      if (opt.all && found.length)
+        return found;
+      if (opt.nothrow)
+        return null;
+      throw getNotFoundError(cmd);
+    };
+    module.exports = which;
+    which.sync = whichSync;
+  }
+});
+
+// node_modules/path-key/index.js
+var require_path_key = __commonJS({
+  "node_modules/path-key/index.js"(exports, module) {
+    "use strict";
+    var pathKey = (options = {}) => {
+      let environment = options.env || process.env;
+      return (options.platform || process.platform) !== "win32" ? "PATH" : Object.keys(environment).reverse().find((key) => key.toUpperCase() === "PATH") || "Path";
+    };
+    module.exports = pathKey;
+    module.exports.default = pathKey;
+  }
+});
+
+// node_modules/cross-spawn/lib/util/resolveCommand.js
+var require_resolveCommand = __commonJS({
+  "node_modules/cross-spawn/lib/util/resolveCommand.js"(exports, module) {
+    "use strict";
+    var path = __require("path"), which = require_which(), getPathKey = require_path_key();
+    function getPathExt(env) {
+      let key = Object.keys(env).find((name) => name.toUpperCase() === "PATHEXT");
+      return key ? env[key] : void 0;
+    }
+    function resolveCommandAttempt(parsed, withoutPathExt) {
+      let env = parsed.options.env || process.env, cwd = process.cwd(), hasCustomCwd = parsed.options.cwd != null, shouldSwitchCwd = hasCustomCwd && process.chdir !== void 0 && !process.chdir.disabled;
+      if (shouldSwitchCwd)
+        try {
+          process.chdir(parsed.options.cwd);
+        } catch {
+        }
+      let resolved;
+      try {
+        resolved = which.sync(parsed.command, {
+          path: env[getPathKey({ env })],
+          pathExt: withoutPathExt ? path.delimiter : getPathExt(env)
+        });
+      } catch {
+      } finally {
+        shouldSwitchCwd && process.chdir(cwd);
+      }
+      return resolved && (resolved = path.resolve(hasCustomCwd ? parsed.options.cwd : "", resolved)), resolved;
+    }
+    function resolveCommand(parsed) {
+      return resolveCommandAttempt(parsed) || resolveCommandAttempt(parsed, !0);
+    }
+    module.exports = resolveCommand;
+  }
+});
+
+// node_modules/cross-spawn/lib/util/escape.js
+var require_escape = __commonJS({
+  "node_modules/cross-spawn/lib/util/escape.js"(exports, module) {
+    "use strict";
+    var metaCharsRegExp = /([()\][!^"`<>&|;, *?])/g, lineBreakRegExp = /[\r\n]/;
+    function assertNoLineBreaks(arg) {
+      if (lineBreakRegExp.test(arg))
+        throw new TypeError("The command and its arguments cannot contain line breaks when executed through cmd.exe");
+    }
+    function escapePercent(arg) {
+      return arg.replace(/%/g, "%%cd:~,%");
+    }
+    function quoteArgument(arg, escapedQuote) {
+      let quoted = '"', backslashes = 0;
+      for (let char of arg) {
+        if (char === "\\") {
+          backslashes += 1;
+          continue;
+        }
+        char === '"' ? quoted += "\\".repeat(backslashes * 2) + escapedQuote : quoted += "\\".repeat(backslashes) + char, backslashes = 0;
+      }
+      return `${quoted}${"\\".repeat(backslashes * 2)}"`;
+    }
+    function escapeCommand(arg) {
+      return assertNoLineBreaks(arg), `"${escapePercent(arg)}"`;
+    }
+    function escapeArgument(arg) {
+      return arg = `${arg}`, assertNoLineBreaks(arg), arg = quoteArgument(arg, '\\"'), arg = escapePercent(arg.replace(metaCharsRegExp, "^$1")), arg;
+    }
+    function escapeBatchCommand(arg) {
+      return assertNoLineBreaks(arg), `"${escapePercent(arg)}"`;
+    }
+    function escapeBatchArgument(arg) {
+      return arg = `${arg}`, assertNoLineBreaks(arg), escapePercent(quoteArgument(arg, '""'));
+    }
+    module.exports.command = escapeCommand;
+    module.exports.argument = escapeArgument;
+    module.exports.batchCommand = escapeBatchCommand;
+    module.exports.batchArgument = escapeBatchArgument;
+  }
+});
+
+// node_modules/shebang-regex/index.js
+var require_shebang_regex = __commonJS({
+  "node_modules/shebang-regex/index.js"(exports, module) {
+    "use strict";
+    module.exports = /^#!(.*)/;
+  }
+});
+
+// node_modules/shebang-command/index.js
+var require_shebang_command = __commonJS({
+  "node_modules/shebang-command/index.js"(exports, module) {
+    "use strict";
+    var shebangRegex = require_shebang_regex();
+    module.exports = (string4 = "") => {
+      let match = string4.match(shebangRegex);
+      if (!match)
+        return null;
+      let [path, argument] = match[0].replace(/#! ?/, "").split(" "), binary = path.split("/").pop();
+      return binary === "env" ? argument : argument ? `${binary} ${argument}` : binary;
+    };
+  }
+});
+
+// node_modules/cross-spawn/lib/util/readShebang.js
+var require_readShebang = __commonJS({
+  "node_modules/cross-spawn/lib/util/readShebang.js"(exports, module) {
+    "use strict";
+    var fs = __require("fs"), shebangCommand = require_shebang_command();
+    function readShebang(command) {
+      let buffer = Buffer.alloc(150), fd;
+      try {
+        fd = fs.openSync(command, "r"), fs.readSync(fd, buffer, 0, 150, 0);
+      } catch {
+      } finally {
+        if (fd !== void 0)
+          try {
+            fs.closeSync(fd);
+          } catch {
+          }
+      }
+      return shebangCommand(buffer.toString());
+    }
+    module.exports = readShebang;
+  }
+});
+
+// node_modules/cross-spawn/lib/parse.js
+var require_parse = __commonJS({
+  "node_modules/cross-spawn/lib/parse.js"(exports, module) {
+    "use strict";
+    var path = __require("path"), resolveCommand = require_resolveCommand(), escape3 = require_escape(), readShebang = require_readShebang(), isWin = process.platform === "win32", isExecutableRegExp = /\.(?:com|exe)$/i, isBatchFileRegExp = /\.(?:bat|cmd)$/i, trailingDotsAndSpacesRegExp = /[.\s]+$/;
+    function detectShebang(parsed) {
+      parsed.file = resolveCommand(parsed);
+      let shebang = parsed.file && readShebang(parsed.file);
+      return shebang ? (parsed.args.unshift(parsed.file), parsed.command = shebang, resolveCommand(parsed)) : parsed.file;
+    }
+    function isBatchFile(parsed, commandFile) {
+      if (commandFile)
+        return isBatchFileRegExp.test(commandFile.replace(trailingDotsAndSpacesRegExp, ""));
+      let command = parsed.command.replace(trailingDotsAndSpacesRegExp, ""), file3 = command !== parsed.command ? resolveCommand(Object.assign({}, parsed, { command })) : null;
+      return isBatchFileRegExp.test(file3 || command);
+    }
+    function parseNonShell(parsed) {
+      if (!isWin)
+        return parsed;
+      parsed.command = parsed.command.replace(/"/g, "");
+      let commandFile = detectShebang(parsed), needsShell = !isExecutableRegExp.test(commandFile);
+      if (parsed.options.forceShell || needsShell) {
+        parsed.command = path.normalize(parsed.command), isBatchFile(parsed, commandFile) ? (parsed.command = escape3.batchCommand(commandFile ? path.normalize(commandFile) : parsed.command), parsed.args = parsed.args.map((arg) => escape3.batchArgument(arg))) : (parsed.command = escape3.command(parsed.command), parsed.args = parsed.args.map((arg) => escape3.argument(arg)));
+        let shellCommand = [parsed.command].concat(parsed.args).join(" ");
+        parsed.args = ["/d", "/e:on", "/v:off", "/s", "/c", `"${shellCommand}"`], parsed.command = process.env.comspec || "cmd.exe", parsed.options.windowsVerbatimArguments = !0;
+      }
+      return parsed;
+    }
+    function parse3(command, args, options) {
+      args && !Array.isArray(args) && (options = args, args = null), args = args ? args.slice(0) : [], options = Object.assign({}, options);
+      let parsed = {
+        command,
+        args,
+        options,
+        file: void 0,
+        original: {
+          command,
+          args
+        }
+      };
+      return options.shell ? parsed : parseNonShell(parsed);
+    }
+    module.exports = parse3;
+  }
+});
+
+// node_modules/cross-spawn/lib/enoent.js
+var require_enoent = __commonJS({
+  "node_modules/cross-spawn/lib/enoent.js"(exports, module) {
+    "use strict";
+    var isWin = process.platform === "win32";
+    function notFoundError(original, syscall) {
+      return Object.assign(new Error(`${syscall} ${original.command} ENOENT`), {
+        code: "ENOENT",
+        errno: "ENOENT",
+        syscall: `${syscall} ${original.command}`,
+        path: original.command,
+        spawnargs: original.args
+      });
+    }
+    function hookChildProcess(cp, parsed) {
+      if (!isWin)
+        return;
+      let originalEmit = cp.emit;
+      cp.emit = function(name, arg1) {
+        if (name === "exit") {
+          let err = verifyENOENT(arg1, parsed);
+          if (err)
+            return originalEmit.call(cp, "error", err);
+        }
+        return originalEmit.apply(cp, arguments);
+      };
+    }
+    function verifyENOENT(status, parsed) {
+      return isWin && status === 1 && !parsed.file ? notFoundError(parsed.original, "spawn") : null;
+    }
+    function verifyENOENTSync(status, parsed) {
+      return isWin && status === 1 && !parsed.file ? notFoundError(parsed.original, "spawnSync") : null;
+    }
+    module.exports = {
+      hookChildProcess,
+      verifyENOENT,
+      verifyENOENTSync,
+      notFoundError
+    };
+  }
+});
+
+// node_modules/cross-spawn/index.js
+var require_cross_spawn = __commonJS({
+  "node_modules/cross-spawn/index.js"(exports, module) {
+    "use strict";
+    var cp = __require("child_process"), parse3 = require_parse(), enoent = require_enoent();
+    function spawn3(command, args, options) {
+      let parsed = parse3(command, args, options), spawned = cp.spawn(parsed.command, parsed.args, parsed.options);
+      return enoent.hookChildProcess(spawned, parsed), spawned;
+    }
+    function spawnSync(command, args, options) {
+      let parsed = parse3(command, args, options), result2 = cp.spawnSync(parsed.command, parsed.args, parsed.options);
+      return result2.error = result2.error || enoent.verifyENOENTSync(result2.status, parsed), result2;
+    }
+    module.exports = spawn3;
+    module.exports.spawn = spawn3;
+    module.exports.sync = spawnSync;
+    module.exports._parse = parse3;
+    module.exports._enoent = enoent;
+  }
+});
+
 // node_modules/zod/v3/helpers/util.js
 var util;
 (function(util2) {
@@ -9574,8 +9977,8 @@ var duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)
 function emoji() {
   return new RegExp(_emoji, "u");
 }
-var ipv4 = /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$/, ipv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$/, mac = (delimiter) => {
-  let escapedDelim = escapeRegex(delimiter ?? ":");
+var ipv4 = /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$/, ipv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$/, mac = (delimiter2) => {
+  let escapedDelim = escapeRegex(delimiter2 ?? ":");
   return new RegExp(`^(?:[0-9A-F]{2}${escapedDelim}){5}[0-9A-F]{2}$|^(?:[0-9a-f]{2}${escapedDelim}){5}[0-9a-f]{2}$`);
 }, cidrv4 = /^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/([0-9]|[1-2][0-9]|3[0-2])$/, cidrv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$/, base64 = /^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$/, base64url = /^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$/, hostname = /^(?=.{1,253}\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\.?$/, domain = /^(?=.{1,253}$)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/, httpProtocol = /^https?$/, e164 = /^\+[1-9]\d{6,14}$/, creditCard = /^\d(?:[ -]?\d){11,18}$/, currencyCode = /^(?:AED|AFN|ALL|AMD|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|USN|UYI|UYU|UYW|UZS|VED|VES|VND|VUV|WST|XAD|XAF|XAG|XAU|XBA|XBB|XBC|XBD|XCD|XCG|XDR|XOF|XPD|XPF|XPT|XSU|XTS|XUA|XXX|YER|ZAR|ZMW|ZWG)$/, iban = /^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/, dateSource = "(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))";
 function anchor(source) {
@@ -9989,8 +10392,8 @@ var Doc = class {
     }
     let lines = arg.split(`
 `).filter((x) => x), minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length)), dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
-    for (let line of dedented)
-      this.content.push(line);
+    for (let line2 of dedented)
+      this.content.push(line2);
   }
   compile() {
     let F = Function, content = this?.content ?? [""];
@@ -27989,15 +28392,15 @@ var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024, ReadBuffer = class {
 `);
     if (index === -1)
       return null;
-    let line = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
-    return this._buffer = this._buffer.subarray(index + 1), deserializeMessage(line);
+    let line2 = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
+    return this._buffer = this._buffer.subarray(index + 1), deserializeMessage(line2);
   }
   clear() {
     this._buffer = void 0;
   }
 };
-function deserializeMessage(line) {
-  return JSONRPCMessageSchema.parse(JSON.parse(line));
+function deserializeMessage(line2) {
+  return JSONRPCMessageSchema.parse(JSON.parse(line2));
 }
 function serializeMessage(message) {
   return JSON.stringify(message) + `
@@ -28051,7 +28454,7 @@ var StdioServerTransport = class {
 // package.json
 var package_default = {
   name: "mommy",
-  version: "0.3.0",
+  version: "0.4.0",
   private: !0,
   description: "An MCP server that lets coding agents explain choices on an interactive web page and get your answers back.",
   license: "MIT",
@@ -28073,10 +28476,808 @@ var package_default = {
   }
 };
 
+// src/history.mjs
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, delimiter, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/client.js
+var ExperimentalClientTasks = class {
+  constructor(_client) {
+    this._client = _client;
+  }
+  /**
+   * Calls a tool and returns an AsyncGenerator that yields response messages.
+   * The generator is guaranteed to end with either a 'result' or 'error' message.
+   *
+   * This method provides streaming access to tool execution, allowing you to
+   * observe intermediate task status updates for long-running tool calls.
+   * Automatically validates structured output if the tool has an outputSchema.
+   *
+   * @example
+   * ```typescript
+   * const stream = client.experimental.tasks.callToolStream({ name: 'myTool', arguments: {} });
+   * for await (const message of stream) {
+   *   switch (message.type) {
+   *     case 'taskCreated':
+   *       console.log('Tool execution started:', message.task.taskId);
+   *       break;
+   *     case 'taskStatus':
+   *       console.log('Tool status:', message.task.status);
+   *       break;
+   *     case 'result':
+   *       console.log('Tool result:', message.result);
+   *       break;
+   *     case 'error':
+   *       console.error('Tool error:', message.error);
+   *       break;
+   *   }
+   * }
+   * ```
+   *
+   * @param params - Tool call parameters (name and arguments)
+   * @param resultSchema - Zod schema for validating the result (defaults to CallToolResultSchema)
+   * @param options - Optional request options (timeout, signal, task creation params, etc.)
+   * @returns AsyncGenerator that yields ResponseMessage objects
+   *
+   * @experimental
+   */
+  async *callToolStream(params, resultSchema = CallToolResultSchema, options) {
+    let clientInternal = this._client, optionsWithTask = {
+      ...options,
+      // We check if the tool is known to be a task during auto-configuration, but assume
+      // the caller knows what they're doing if they pass this explicitly
+      task: options?.task ?? (clientInternal.isToolTask(params.name) ? {} : void 0)
+    }, stream = clientInternal.requestStream({ method: "tools/call", params }, resultSchema, optionsWithTask), validator = clientInternal.getToolOutputValidator(params.name);
+    for await (let message of stream) {
+      if (message.type === "result" && validator) {
+        let result2 = message.result;
+        if (!result2.structuredContent && !result2.isError) {
+          yield {
+            type: "error",
+            error: new McpError(ErrorCode.InvalidRequest, `Tool ${params.name} has an output schema but did not return structured content`)
+          };
+          return;
+        }
+        if (result2.structuredContent)
+          try {
+            let validationResult = validator(result2.structuredContent);
+            if (!validationResult.valid) {
+              yield {
+                type: "error",
+                error: new McpError(ErrorCode.InvalidParams, `Structured content does not match the tool's output schema: ${validationResult.errorMessage}`)
+              };
+              return;
+            }
+          } catch (error62) {
+            if (error62 instanceof McpError) {
+              yield { type: "error", error: error62 };
+              return;
+            }
+            yield {
+              type: "error",
+              error: new McpError(ErrorCode.InvalidParams, `Failed to validate structured content: ${error62 instanceof Error ? error62.message : String(error62)}`)
+            };
+            return;
+          }
+      }
+      yield message;
+    }
+  }
+  /**
+   * Gets the current status of a task.
+   *
+   * @param taskId - The task identifier
+   * @param options - Optional request options
+   * @returns The task status
+   *
+   * @experimental
+   */
+  async getTask(taskId, options) {
+    return this._client.getTask({ taskId }, options);
+  }
+  /**
+   * Retrieves the result of a completed task.
+   *
+   * @param taskId - The task identifier
+   * @param resultSchema - Zod schema for validating the result
+   * @param options - Optional request options
+   * @returns The task result
+   *
+   * @experimental
+   */
+  async getTaskResult(taskId, resultSchema, options) {
+    return this._client.getTaskResult({ taskId }, resultSchema, options);
+  }
+  /**
+   * Lists tasks with optional pagination.
+   *
+   * @param cursor - Optional pagination cursor
+   * @param options - Optional request options
+   * @returns List of tasks with optional next cursor
+   *
+   * @experimental
+   */
+  async listTasks(cursor, options) {
+    return this._client.listTasks(cursor ? { cursor } : void 0, options);
+  }
+  /**
+   * Cancels a running task.
+   *
+   * @param taskId - The task identifier
+   * @param options - Optional request options
+   *
+   * @experimental
+   */
+  async cancelTask(taskId, options) {
+    return this._client.cancelTask({ taskId }, options);
+  }
+  /**
+   * Sends a request and returns an AsyncGenerator that yields response messages.
+   * The generator is guaranteed to end with either a 'result' or 'error' message.
+   *
+   * This method provides streaming access to request processing, allowing you to
+   * observe intermediate task status updates for task-augmented requests.
+   *
+   * @param request - The request to send
+   * @param resultSchema - Zod schema for validating the result
+   * @param options - Optional request options (timeout, signal, task creation params, etc.)
+   * @returns AsyncGenerator that yields ResponseMessage objects
+   *
+   * @experimental
+   */
+  requestStream(request, resultSchema, options) {
+    return this._client.requestStream(request, resultSchema, options);
+  }
+};
+
+// node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js
+function applyElicitationDefaults(schema, data) {
+  if (!(!schema || data === null || typeof data != "object")) {
+    if (schema.type === "object" && schema.properties && typeof schema.properties == "object") {
+      let obj = data, props = schema.properties;
+      for (let key of Object.keys(props)) {
+        let propSchema = props[key];
+        obj[key] === void 0 && Object.prototype.hasOwnProperty.call(propSchema, "default") && (obj[key] = propSchema.default), obj[key] !== void 0 && applyElicitationDefaults(propSchema, obj[key]);
+      }
+    }
+    if (Array.isArray(schema.anyOf))
+      for (let sub of schema.anyOf)
+        typeof sub != "boolean" && applyElicitationDefaults(sub, data);
+    if (Array.isArray(schema.oneOf))
+      for (let sub of schema.oneOf)
+        typeof sub != "boolean" && applyElicitationDefaults(sub, data);
+  }
+}
+function getSupportedElicitationModes(capabilities) {
+  if (!capabilities)
+    return { supportsFormMode: !1, supportsUrlMode: !1 };
+  let hasFormCapability = capabilities.form !== void 0, hasUrlCapability = capabilities.url !== void 0;
+  return { supportsFormMode: hasFormCapability || !hasFormCapability && !hasUrlCapability, supportsUrlMode: hasUrlCapability };
+}
+var Client = class extends Protocol {
+  /**
+   * Initializes this client with the given name and version information.
+   */
+  constructor(_clientInfo, options) {
+    super(options), this._clientInfo = _clientInfo, this._cachedToolOutputValidators = /* @__PURE__ */ new Map(), this._cachedKnownTaskTools = /* @__PURE__ */ new Set(), this._cachedRequiredTaskTools = /* @__PURE__ */ new Set(), this._listChangedDebounceTimers = /* @__PURE__ */ new Map(), this._capabilities = options?.capabilities ?? {}, this._jsonSchemaValidator = options?.jsonSchemaValidator ?? new AjvJsonSchemaValidator(), options?.listChanged && (this._pendingListChangedConfig = options.listChanged);
+  }
+  /**
+   * Set up handlers for list changed notifications based on config and server capabilities.
+   * This should only be called after initialization when server capabilities are known.
+   * Handlers are silently skipped if the server doesn't advertise the corresponding listChanged capability.
+   * @internal
+   */
+  _setupListChangedHandlers(config2) {
+    config2.tools && this._serverCapabilities?.tools?.listChanged && this._setupListChangedHandler("tools", ToolListChangedNotificationSchema, config2.tools, async () => (await this.listTools()).tools), config2.prompts && this._serverCapabilities?.prompts?.listChanged && this._setupListChangedHandler("prompts", PromptListChangedNotificationSchema, config2.prompts, async () => (await this.listPrompts()).prompts), config2.resources && this._serverCapabilities?.resources?.listChanged && this._setupListChangedHandler("resources", ResourceListChangedNotificationSchema, config2.resources, async () => (await this.listResources()).resources);
+  }
+  /**
+   * Access experimental features.
+   *
+   * WARNING: These APIs are experimental and may change without notice.
+   *
+   * @experimental
+   */
+  get experimental() {
+    return this._experimental || (this._experimental = {
+      tasks: new ExperimentalClientTasks(this)
+    }), this._experimental;
+  }
+  /**
+   * Registers new capabilities. This can only be called before connecting to a transport.
+   *
+   * The new capabilities will be merged with any existing capabilities previously given (e.g., at initialization).
+   */
+  registerCapabilities(capabilities) {
+    if (this.transport)
+      throw new Error("Cannot register capabilities after connecting to transport");
+    this._capabilities = mergeCapabilities(this._capabilities, capabilities);
+  }
+  /**
+   * Override request handler registration to enforce client-side validation for elicitation.
+   */
+  setRequestHandler(requestSchema, handler) {
+    let methodSchema = getObjectShape(requestSchema)?.method;
+    if (!methodSchema)
+      throw new Error("Schema is missing a method literal");
+    let methodValue = getLiteralValue(methodSchema);
+    if (typeof methodValue != "string")
+      throw new Error("Schema method literal must be a string");
+    let method = methodValue;
+    if (method === "elicitation/create") {
+      let wrappedHandler = async (request, extra) => {
+        let validatedRequest = safeParse2(ElicitRequestSchema, request);
+        if (!validatedRequest.success) {
+          let errorMessage = validatedRequest.error instanceof Error ? validatedRequest.error.message : String(validatedRequest.error);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid elicitation request: ${errorMessage}`);
+        }
+        let { params } = validatedRequest.data;
+        params.mode = params.mode ?? "form";
+        let { supportsFormMode, supportsUrlMode } = getSupportedElicitationModes(this._capabilities.elicitation);
+        if (params.mode === "form" && !supportsFormMode)
+          throw new McpError(ErrorCode.InvalidParams, "Client does not support form-mode elicitation requests");
+        if (params.mode === "url" && !supportsUrlMode)
+          throw new McpError(ErrorCode.InvalidParams, "Client does not support URL-mode elicitation requests");
+        let result2 = await Promise.resolve(handler(request, extra));
+        if (params.task) {
+          let taskValidationResult = safeParse2(CreateTaskResultSchema, result2);
+          if (!taskValidationResult.success) {
+            let errorMessage = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
+            throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage}`);
+          }
+          return taskValidationResult.data;
+        }
+        let validationResult = safeParse2(ElicitResultSchema, result2);
+        if (!validationResult.success) {
+          let errorMessage = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid elicitation result: ${errorMessage}`);
+        }
+        let validatedResult = validationResult.data, requestedSchema = params.mode === "form" ? params.requestedSchema : void 0;
+        if (params.mode === "form" && validatedResult.action === "accept" && validatedResult.content && requestedSchema && this._capabilities.elicitation?.form?.applyDefaults)
+          try {
+            applyElicitationDefaults(requestedSchema, validatedResult.content);
+          } catch {
+          }
+        return validatedResult;
+      };
+      return super.setRequestHandler(requestSchema, wrappedHandler);
+    }
+    if (method === "sampling/createMessage") {
+      let wrappedHandler = async (request, extra) => {
+        let validatedRequest = safeParse2(CreateMessageRequestSchema, request);
+        if (!validatedRequest.success) {
+          let errorMessage = validatedRequest.error instanceof Error ? validatedRequest.error.message : String(validatedRequest.error);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid sampling request: ${errorMessage}`);
+        }
+        let { params } = validatedRequest.data, result2 = await Promise.resolve(handler(request, extra));
+        if (params.task) {
+          let taskValidationResult = safeParse2(CreateTaskResultSchema, result2);
+          if (!taskValidationResult.success) {
+            let errorMessage = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
+            throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage}`);
+          }
+          return taskValidationResult.data;
+        }
+        let resultSchema = params.tools || params.toolChoice ? CreateMessageResultWithToolsSchema : CreateMessageResultSchema, validationResult = safeParse2(resultSchema, result2);
+        if (!validationResult.success) {
+          let errorMessage = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid sampling result: ${errorMessage}`);
+        }
+        return validationResult.data;
+      };
+      return super.setRequestHandler(requestSchema, wrappedHandler);
+    }
+    return super.setRequestHandler(requestSchema, handler);
+  }
+  assertCapability(capability, method) {
+    if (!this._serverCapabilities?.[capability])
+      throw new Error(`Server does not support ${capability} (required for ${method})`);
+  }
+  async connect(transport, options) {
+    if (await super.connect(transport), transport.sessionId === void 0)
+      try {
+        let result2 = await this.request({
+          method: "initialize",
+          params: {
+            protocolVersion: LATEST_PROTOCOL_VERSION,
+            capabilities: this._capabilities,
+            clientInfo: this._clientInfo
+          }
+        }, InitializeResultSchema, options);
+        if (result2 === void 0)
+          throw new Error(`Server sent invalid initialize result: ${result2}`);
+        if (!SUPPORTED_PROTOCOL_VERSIONS.includes(result2.protocolVersion))
+          throw new Error(`Server's protocol version is not supported: ${result2.protocolVersion}`);
+        this._serverCapabilities = result2.capabilities, this._serverVersion = result2.serverInfo, transport.setProtocolVersion && transport.setProtocolVersion(result2.protocolVersion), this._instructions = result2.instructions, await this.notification({
+          method: "notifications/initialized"
+        }), this._pendingListChangedConfig && (this._setupListChangedHandlers(this._pendingListChangedConfig), this._pendingListChangedConfig = void 0);
+      } catch (error62) {
+        throw this.close(), error62;
+      }
+  }
+  /**
+   * After initialization has completed, this will be populated with the server's reported capabilities.
+   */
+  getServerCapabilities() {
+    return this._serverCapabilities;
+  }
+  /**
+   * After initialization has completed, this will be populated with information about the server's name and version.
+   */
+  getServerVersion() {
+    return this._serverVersion;
+  }
+  /**
+   * After initialization has completed, this may be populated with information about the server's instructions.
+   */
+  getInstructions() {
+    return this._instructions;
+  }
+  assertCapabilityForMethod(method) {
+    switch (method) {
+      case "logging/setLevel":
+        if (!this._serverCapabilities?.logging)
+          throw new Error(`Server does not support logging (required for ${method})`);
+        break;
+      case "prompts/get":
+      case "prompts/list":
+        if (!this._serverCapabilities?.prompts)
+          throw new Error(`Server does not support prompts (required for ${method})`);
+        break;
+      case "resources/list":
+      case "resources/templates/list":
+      case "resources/read":
+      case "resources/subscribe":
+      case "resources/unsubscribe":
+        if (!this._serverCapabilities?.resources)
+          throw new Error(`Server does not support resources (required for ${method})`);
+        if (method === "resources/subscribe" && !this._serverCapabilities.resources.subscribe)
+          throw new Error(`Server does not support resource subscriptions (required for ${method})`);
+        break;
+      case "tools/call":
+      case "tools/list":
+        if (!this._serverCapabilities?.tools)
+          throw new Error(`Server does not support tools (required for ${method})`);
+        break;
+      case "completion/complete":
+        if (!this._serverCapabilities?.completions)
+          throw new Error(`Server does not support completions (required for ${method})`);
+        break;
+      case "initialize":
+        break;
+      case "ping":
+        break;
+    }
+  }
+  assertNotificationCapability(method) {
+    switch (method) {
+      case "notifications/roots/list_changed":
+        if (!this._capabilities.roots?.listChanged)
+          throw new Error(`Client does not support roots list changed notifications (required for ${method})`);
+        break;
+      case "notifications/initialized":
+        break;
+      case "notifications/cancelled":
+        break;
+      case "notifications/progress":
+        break;
+    }
+  }
+  assertRequestHandlerCapability(method) {
+    if (this._capabilities)
+      switch (method) {
+        case "sampling/createMessage":
+          if (!this._capabilities.sampling)
+            throw new Error(`Client does not support sampling capability (required for ${method})`);
+          break;
+        case "elicitation/create":
+          if (!this._capabilities.elicitation)
+            throw new Error(`Client does not support elicitation capability (required for ${method})`);
+          break;
+        case "roots/list":
+          if (!this._capabilities.roots)
+            throw new Error(`Client does not support roots capability (required for ${method})`);
+          break;
+        case "tasks/get":
+        case "tasks/list":
+        case "tasks/result":
+        case "tasks/cancel":
+          if (!this._capabilities.tasks)
+            throw new Error(`Client does not support tasks capability (required for ${method})`);
+          break;
+        case "ping":
+          break;
+      }
+  }
+  assertTaskCapability(method) {
+    assertToolsCallTaskCapability(this._serverCapabilities?.tasks?.requests, method, "Server");
+  }
+  assertTaskHandlerCapability(method) {
+    this._capabilities && assertClientRequestTaskCapability(this._capabilities.tasks?.requests, method, "Client");
+  }
+  async ping(options) {
+    return this.request({ method: "ping" }, EmptyResultSchema, options);
+  }
+  async complete(params, options) {
+    return this.request({ method: "completion/complete", params }, CompleteResultSchema, options);
+  }
+  async setLoggingLevel(level2, options) {
+    return this.request({ method: "logging/setLevel", params: { level: level2 } }, EmptyResultSchema, options);
+  }
+  async getPrompt(params, options) {
+    return this.request({ method: "prompts/get", params }, GetPromptResultSchema, options);
+  }
+  async listPrompts(params, options) {
+    return this.request({ method: "prompts/list", params }, ListPromptsResultSchema, options);
+  }
+  async listResources(params, options) {
+    return this.request({ method: "resources/list", params }, ListResourcesResultSchema, options);
+  }
+  async listResourceTemplates(params, options) {
+    return this.request({ method: "resources/templates/list", params }, ListResourceTemplatesResultSchema, options);
+  }
+  async readResource(params, options) {
+    return this.request({ method: "resources/read", params }, ReadResourceResultSchema, options);
+  }
+  async subscribeResource(params, options) {
+    return this.request({ method: "resources/subscribe", params }, EmptyResultSchema, options);
+  }
+  async unsubscribeResource(params, options) {
+    return this.request({ method: "resources/unsubscribe", params }, EmptyResultSchema, options);
+  }
+  /**
+   * Calls a tool and waits for the result. Automatically validates structured output if the tool has an outputSchema.
+   *
+   * For task-based execution with streaming behavior, use client.experimental.tasks.callToolStream() instead.
+   */
+  async callTool(params, resultSchema = CallToolResultSchema, options) {
+    if (this.isToolTaskRequired(params.name))
+      throw new McpError(ErrorCode.InvalidRequest, `Tool "${params.name}" requires task-based execution. Use client.experimental.tasks.callToolStream() instead.`);
+    let result2 = await this.request({ method: "tools/call", params }, resultSchema, options), validator = this.getToolOutputValidator(params.name);
+    if (validator) {
+      if (!result2.structuredContent && !result2.isError)
+        throw new McpError(ErrorCode.InvalidRequest, `Tool ${params.name} has an output schema but did not return structured content`);
+      if (result2.structuredContent)
+        try {
+          let validationResult = validator(result2.structuredContent);
+          if (!validationResult.valid)
+            throw new McpError(ErrorCode.InvalidParams, `Structured content does not match the tool's output schema: ${validationResult.errorMessage}`);
+        } catch (error62) {
+          throw error62 instanceof McpError ? error62 : new McpError(ErrorCode.InvalidParams, `Failed to validate structured content: ${error62 instanceof Error ? error62.message : String(error62)}`);
+        }
+    }
+    return result2;
+  }
+  isToolTask(toolName) {
+    return this._serverCapabilities?.tasks?.requests?.tools?.call ? this._cachedKnownTaskTools.has(toolName) : !1;
+  }
+  /**
+   * Check if a tool requires task-based execution.
+   * Unlike isToolTask which includes 'optional' tools, this only checks for 'required'.
+   */
+  isToolTaskRequired(toolName) {
+    return this._cachedRequiredTaskTools.has(toolName);
+  }
+  /**
+   * Cache validators for tool output schemas.
+   * Called after listTools() to pre-compile validators for better performance.
+   */
+  cacheToolMetadata(tools) {
+    this._cachedToolOutputValidators.clear(), this._cachedKnownTaskTools.clear(), this._cachedRequiredTaskTools.clear();
+    for (let tool of tools) {
+      if (tool.outputSchema) {
+        let toolValidator = this._jsonSchemaValidator.getValidator(tool.outputSchema);
+        this._cachedToolOutputValidators.set(tool.name, toolValidator);
+      }
+      let taskSupport = tool.execution?.taskSupport;
+      (taskSupport === "required" || taskSupport === "optional") && this._cachedKnownTaskTools.add(tool.name), taskSupport === "required" && this._cachedRequiredTaskTools.add(tool.name);
+    }
+  }
+  /**
+   * Get cached validator for a tool
+   */
+  getToolOutputValidator(toolName) {
+    return this._cachedToolOutputValidators.get(toolName);
+  }
+  async listTools(params, options) {
+    let result2 = await this.request({ method: "tools/list", params }, ListToolsResultSchema, options);
+    return this.cacheToolMetadata(result2.tools), result2;
+  }
+  /**
+   * Set up a single list changed handler.
+   * @internal
+   */
+  _setupListChangedHandler(listType, notificationSchema, options, fetcher) {
+    let parseResult = ListChangedOptionsBaseSchema.safeParse(options);
+    if (!parseResult.success)
+      throw new Error(`Invalid ${listType} listChanged options: ${parseResult.error.message}`);
+    if (typeof options.onChanged != "function")
+      throw new Error(`Invalid ${listType} listChanged options: onChanged must be a function`);
+    let { autoRefresh, debounceMs } = parseResult.data, { onChanged } = options, refresh = async () => {
+      if (!autoRefresh) {
+        onChanged(null, null);
+        return;
+      }
+      try {
+        let items = await fetcher();
+        onChanged(null, items);
+      } catch (e) {
+        let error62 = e instanceof Error ? e : new Error(String(e));
+        onChanged(error62, null);
+      }
+    }, handler = () => {
+      if (debounceMs) {
+        let existingTimer = this._listChangedDebounceTimers.get(listType);
+        existingTimer && clearTimeout(existingTimer);
+        let timer = setTimeout(refresh, debounceMs);
+        this._listChangedDebounceTimers.set(listType, timer);
+      } else
+        refresh();
+    };
+    this.setNotificationHandler(notificationSchema, handler);
+  }
+  async sendRootsListChanged() {
+    return this.notification({ method: "notifications/roots/list_changed" });
+  }
+};
+
+// node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js
+var import_cross_spawn = __toESM(require_cross_spawn(), 1);
+import process3 from "node:process";
+import { PassThrough } from "node:stream";
+var DEFAULT_INHERITED_ENV_VARS = process3.platform === "win32" ? [
+  "APPDATA",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "LOCALAPPDATA",
+  "PATH",
+  "PROCESSOR_ARCHITECTURE",
+  "SYSTEMDRIVE",
+  "SYSTEMROOT",
+  "TEMP",
+  "USERNAME",
+  "USERPROFILE",
+  "PROGRAMFILES"
+] : (
+  /* list inspired by the default env inheritance of sudo */
+  ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"]
+);
+function getDefaultEnvironment() {
+  let env = {};
+  for (let key of DEFAULT_INHERITED_ENV_VARS) {
+    let value = process3.env[key];
+    value !== void 0 && (value.startsWith("()") || (env[key] = value));
+  }
+  return env;
+}
+var StdioClientTransport = class {
+  constructor(server2) {
+    this._stderrStream = null, this._serverParams = server2, this._readBuffer = new ReadBuffer({ maxBufferSize: server2.maxBufferSize }), (server2.stderr === "pipe" || server2.stderr === "overlapped") && (this._stderrStream = new PassThrough());
+  }
+  /**
+   * Starts the server process and prepares to communicate with it.
+   */
+  async start() {
+    if (this._process)
+      throw new Error("StdioClientTransport already started! If using Client class, note that connect() calls start() automatically.");
+    return new Promise((resolve, reject) => {
+      this._process = (0, import_cross_spawn.default)(this._serverParams.command, this._serverParams.args ?? [], {
+        // merge default env with server env because mcp server needs some env vars
+        env: {
+          ...getDefaultEnvironment(),
+          ...this._serverParams.env
+        },
+        stdio: ["pipe", "pipe", this._serverParams.stderr ?? "inherit"],
+        shell: !1,
+        windowsHide: process3.platform === "win32",
+        cwd: this._serverParams.cwd
+      }), this._process.on("error", (error62) => {
+        reject(error62), this.onerror?.(error62);
+      }), this._process.on("spawn", () => {
+        resolve();
+      }), this._process.on("close", (_code) => {
+        this._process = void 0, this.onclose?.();
+      }), this._process.stdin?.on("error", (error62) => {
+        this.onerror?.(error62);
+      }), this._process.stdout?.on("data", (chunk) => {
+        try {
+          this._readBuffer.append(chunk), this.processReadBuffer();
+        } catch (error62) {
+          this.onerror?.(error62), this.close().catch(() => {
+          });
+        }
+      }), this._process.stdout?.on("error", (error62) => {
+        this.onerror?.(error62);
+      }), this._stderrStream && this._process.stderr && this._process.stderr.pipe(this._stderrStream);
+    });
+  }
+  /**
+   * The stderr stream of the child process, if `StdioServerParameters.stderr` was set to "pipe" or "overlapped".
+   *
+   * If stderr piping was requested, a PassThrough stream is returned _immediately_, allowing callers to
+   * attach listeners before the start method is invoked. This prevents loss of any early
+   * error output emitted by the child process.
+   */
+  get stderr() {
+    return this._stderrStream ? this._stderrStream : this._process?.stderr ?? null;
+  }
+  /**
+   * The child process pid spawned by this transport.
+   *
+   * This is only available after the transport has been started.
+   */
+  get pid() {
+    return this._process?.pid ?? null;
+  }
+  processReadBuffer() {
+    for (; ; )
+      try {
+        let message = this._readBuffer.readMessage();
+        if (message === null)
+          break;
+        this.onmessage?.(message);
+      } catch (error62) {
+        this.onerror?.(error62);
+      }
+  }
+  async close() {
+    if (this._process) {
+      let processToClose = this._process;
+      this._process = void 0;
+      let closePromise = new Promise((resolve) => {
+        processToClose.once("close", () => {
+          resolve();
+        });
+      });
+      try {
+        processToClose.stdin?.end();
+      } catch {
+      }
+      if (await Promise.race([closePromise, new Promise((resolve) => setTimeout(resolve, 2e3).unref())]), processToClose.exitCode === null) {
+        try {
+          processToClose.kill("SIGTERM");
+        } catch {
+        }
+        await Promise.race([closePromise, new Promise((resolve) => setTimeout(resolve, 2e3).unref())]);
+      }
+      if (processToClose.exitCode === null)
+        try {
+          processToClose.kill("SIGKILL");
+        } catch {
+        }
+    }
+    this._readBuffer.clear();
+  }
+  send(message) {
+    return new Promise((resolve) => {
+      if (!this._process?.stdin)
+        throw new Error("Not connected");
+      let json2 = serializeMessage(message);
+      this._process.stdin.write(json2) ? resolve() : this._process.stdin.once("drain", resolve);
+    });
+  }
+};
+
+// src/history.mjs
+var WING = "mommy", COMMAND = process.platform === "win32" ? "mempalace-mcp.exe" : "mempalace-mcp", INSTALL_COMMAND = "uv tool install mempalace", CALL_MILLISECONDS = 3e5, LIST_PAGE = 100, CHOICES_PER_READ = 20, MAX_SAVE_TRIES = 25, MAX_RETRY_SECONDS = 30, EMPTY_ERRORS = /Chroma database missing|No palace found/, DIVIDER = `
+
+---
+
+`, pendingSaves = Promise.resolve(), saveProblem;
+function findMemPalace() {
+  return [...(process.env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin")].map((folder2) => join(folder2, COMMAND)).find((path) => existsSync(path));
+}
+function historyStatus() {
+  return process.env.MOMMY_HISTORY === "0" ? "off" : findMemPalace() ? "on" : "missing";
+}
+async function withPalace(use) {
+  if (process.env.MOMMY_HISTORY === "0") throw new Error("History is turned off by MOMMY_HISTORY=0.");
+  let command = findMemPalace();
+  if (!command) throw new Error(`MemPalace is not installed. It is installed with: ${INSTALL_COMMAND}`);
+  let client = new Client({ name: package_default.name, version: package_default.version });
+  try {
+    return await client.connect(new StdioClientTransport({ command, env: process.env, stderr: "ignore" })), await use(async (name, args) => {
+      let { content } = await client.callTool({ name: `mempalace_${name}`, arguments: args }, void 0, { timeout: CALL_MILLISECONDS }), reply = JSON.parse(content[0].text);
+      if (reply.error) throw new Error(`MemPalace: ${reply.error}`);
+      return reply;
+    });
+  } finally {
+    await client.close();
+  }
+}
+var save = (room, content) => withPalace((call) => call("add_drawer", { wing: WING, room, content, added_by: WING }));
+async function saveWithRetries(room, content) {
+  for (let tries = 1; ; tries += 1)
+    try {
+      return await save(room, content);
+    } catch (error62) {
+      if (tries === MAX_SAVE_TRIES) throw error62;
+      await sleep(Math.min(2 ** (tries - 1), MAX_RETRY_SECONDS) * 1e3);
+    }
+}
+async function listPage(call, room, offset) {
+  try {
+    return await call("list_drawers", { wing: WING, room, limit: LIST_PAGE, offset });
+  } catch (error62) {
+    if (EMPTY_ERRORS.test(error62.message)) return { drawers: [], count: 0, total: 0 };
+    throw error62;
+  }
+}
+async function listNewestFirst(call, room) {
+  let drawers = [], total;
+  do {
+    let page = await listPage(call, room, drawers.length);
+    if (page.count === 0) break;
+    drawers.push(...page.drawers), total = page.total;
+  } while (drawers.length < total);
+  return drawers.sort((a, b) => b.metadata.filed_at.localeCompare(a.metadata.filed_at)).map(({ drawer_id: id }) => id);
+}
+async function readDrawers(call, ids) {
+  if (ids.length === 0) return [];
+  let { results } = await call("get_drawers", { drawer_ids: ids });
+  return results.map(({ drawer_id: id, content }) => ({ id, content }));
+}
+var line = (label, value) => value?.length ? [`${label}: ${[value].flat().join(", ")}`] : [];
+function describeOption({ label, summary, pros = [], cons = [] }, index) {
+  return [`${index + 1}. ${label}: ${summary}`, ...pros.map((text) => `   + ${text}`), ...cons.map((text) => `   - ${text}`)];
+}
+function describeQuestion({ id, question: question2, help, options = [] }, { answers = {}, reasons = {} }) {
+  return [
+    "",
+    `Question: ${question2}`,
+    ...line("Context", help),
+    `Picked: ${[answers[id] ?? []].flat().join(", ") || "nothing"}`,
+    ...line("What decided it", reasons[id]),
+    ...line("Recommended", options.find(({ recommended }) => recommended)?.label),
+    ...options.length ? ["Options, in the order offered:", ...options.flatMap(describeOption)] : []
+  ];
+}
+function describeChoices(page, sent, when2 = /* @__PURE__ */ new Date()) {
+  return [
+    `Decision: ${page.title}`,
+    `When: ${when2.toISOString()}`,
+    `Project: ${basename(process.env.CLAUDE_PROJECT_DIR || process.cwd())}`,
+    ...line("Why it mattered", page.intro),
+    ...line("Their note", sent.notes),
+    ...(page.questions ?? []).flatMap((question2) => describeQuestion(question2, sent))
+  ].join(`
+`);
+}
+function saveChoices(page, sent) {
+  if (!(sent.notes || Object.values(sent.answers ?? {}).some((answer) => answer.length > 0)) || historyStatus() !== "on") return;
+  let content = describeChoices(page, sent);
+  pendingSaves = pendingSaves.then(() => saveWithRetries("choices", content)).catch((error62) => saveProblem = `An earlier answer was not saved to the history. ${error62.message}`);
+}
+var finishSaving = () => pendingSaves;
+function takeSaveProblem() {
+  let problem = saveProblem;
+  return saveProblem = void 0, problem;
+}
+async function readHistory(offset = 0) {
+  return await finishSaving(), withPalace(async (call) => {
+    let ids = await listNewestFirst(call, "choices"), [latest] = await readDrawers(call, (await listNewestFirst(call, "fingerprints")).slice(0, 1)), next = offset + CHOICES_PER_READ;
+    return {
+      fingerprint: latest?.content,
+      total_choices: ids.length,
+      choices: await readDrawers(call, ids.slice(offset, next)),
+      next_offset: next < ids.length ? next : void 0
+    };
+  });
+}
+var saveFingerprint = (concerns2, fingerprint) => save("fingerprints", [concerns2, `Fingerprint of ${(/* @__PURE__ */ new Date()).toISOString()}
+
+${fingerprint}`].join(DIVIDER));
+async function readConcerns() {
+  if (historyStatus() !== "on") return;
+  let [latest] = await withPalace(async (call) => readDrawers(call, (await listNewestFirst(call, "fingerprints")).slice(0, 1)));
+  return latest?.content.split(DIVIDER)[0];
+}
+
 // src/level.mjs
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { homedir as homedir2 } from "node:os";
+import { join as join2 } from "node:path";
 var DEFAULT_LEVEL = 2, LEVELS = [
   {
     name: "Beginner",
@@ -28098,7 +29299,7 @@ var DEFAULT_LEVEL = 2, LEVELS = [
     reader: "Has long experience.",
     guide: "Any technical term is fine. Go straight to trade-offs, edge cases, failure modes and cost. Stay clear and short: senior does not mean complicated. Nobody remembers every keyword, so still use trivia for the rarely written parts (decorators, `inverse_of`, unusual library options): what it does, why it is needed here, and what breaks without it. Skip the basics, and never remark on what they should already know."
   }
-], folder = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "mommy"), file2 = join(folder, "level");
+], folder = join2(process.env.XDG_CONFIG_HOME || join2(homedir2(), ".config"), "mommy"), file2 = join2(folder, "level");
 function readLevel() {
   try {
     let level2 = Number(readFileSync(file2, "utf8").trim() || NaN);
@@ -28114,7 +29315,7 @@ function saveLevel(level2) {
 var describeLevel = (level2) => `Level ${level2}, ${LEVELS[level2].name}. The reader: ${LEVELS[level2].reader} ${LEVELS[level2].guide}`;
 
 // src/open-browser.mjs
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn as spawn2 } from "node:child_process";
 var OPENERS = { darwin: ["open"], win32: ["rundll32", "url.dll,FileProtocolHandler"] }, NAME_COMMANDS = {
   darwin: ["osascript", "-l", "JavaScript", "-e", "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString('http://127.0.0.1')).lastPathComponent.js"],
   linux: ["xdg-settings", "get", "default-web-browser"]
@@ -28128,7 +29329,7 @@ function defaultBrowserName() {
 function open2(url2) {
   let [command, ...args] = OPENERS[process.platform] ?? ["xdg-open"];
   return new Promise((resolve) => {
-    spawn(command, [...args, url2], { stdio: "ignore" }).on("error", () => resolve(!1)).on("exit", (code) => resolve(code === 0));
+    spawn2(command, [...args, url2], { stdio: "ignore" }).on("error", () => resolve(!1)).on("exit", (code) => resolve(code === 0));
   });
 }
 async function openBrowser(url2) {
@@ -28226,11 +29427,11 @@ var MOCK_SETUP = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font
 <div class="other">
   <input type="${question2.multiple ? "checkbox" : "radio"}" name="${escape2(question2.id)}" value="" aria-label="Something else">
   <input type="text" data-other placeholder="Something else" aria-label="Describe something else">
-</div>`, renderQuestion = (question2, index, questions) => `
+</div>`, renderReason = (question2) => question2.options.some(({ recommended }) => recommended) ? `<label class="reason" hidden>What decided it? <input type="text" data-reason="${escape2(question2.id)}" placeholder="Optional"></label>` : "", renderQuestion = (question2, index, questions) => `
 <fieldset>
   <legend>${questions.length > 1 ? `${index + 1}. ` : ""}${prose(question2.question)}</legend>
   ${when(question2.help, (text) => `<p class="help">${prose(text)}</p>`)}
-  ${question2.options ? `<div class="options">${each(question2.options, renderOption(question2))}</div>${renderOther(question2)}` : `<textarea name="${escape2(question2.id)}" rows="3" aria-label="${escape2(question2.question)}"></textarea>`}
+  ${question2.options ? `<div class="options">${each(question2.options, renderOption(question2))}</div>${renderOther(question2)}${renderReason(question2)}` : `<textarea name="${escape2(question2.id)}" rows="3" aria-label="${escape2(question2.question)}"></textarea>`}
 </fieldset>`, renderTrivia = (trivia2, index) => `
 <details${index === 0 ? " open" : ""}>
   <summary>${prose(trivia2.title)}</summary>
@@ -28251,8 +29452,12 @@ var MOCK_SETUP = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font
 <div class="level">
   <label>Explained for <select>${each(LEVELS, ({ name }, level2) => `<option value="${level2}"${level2 === current ? " selected" : ""}>${level2} \xB7 ${name}</option>`)}</select></label>
   <button type="button" hidden>Rewrite this page</button>
-</div>`;
-function renderPage(page, level2) {
+</div>`, HISTORY_NOTES = {
+  on: '<p class="caption">Your answers are saved in MemPalace, on this computer.</p>',
+  missing: `<p class="caption"><b class="warning">Your choices are not being saved.</b> To save them on this computer, install <a href="https://docs.astral.sh/uv/" target="_blank" rel="noreferrer">uv</a> if you don't have it, then run <code>${INSTALL_COMMAND}</code> in a terminal (about 350 MB). To hide this, set <code>MOMMY_HISTORY=0</code>.</p>`,
+  off: ""
+};
+function renderPage(page, level2, history) {
   let parts = sections(page);
   return `<!doctype html>
 <html lang="en">
@@ -28269,7 +29474,7 @@ function renderPage(page, level2) {
 <main>
 <header><h1>${prose(page.title)}</h1>${when(page.intro, (text) => `<p>${prose(text)}</p>`)}</header>
 ${each(parts, ([id, title, html]) => `<section id="${id}"><h2>${title}</h2>${html}</section>`)}
-<section id="notes"><h2><label for="notes-field">Anything to add?</label></h2><textarea id="notes-field" name="notes" rows="3" placeholder="Questions, changes, or a different idea"></textarea></section>
+<section id="notes"><h2><label for="notes-field">Anything to add?</label></h2><textarea id="notes-field" name="notes" rows="3" placeholder="Questions, changes, or a different idea"></textarea>${HISTORY_NOTES[history]}</section>
 </main>
 <footer><p role="status"></p><button>${page.questions?.length ? "Confirm" : "Done"}</button></footer>
 </form>
@@ -28328,19 +29533,25 @@ var preview = external_exports.object({
 };
 
 // src/server.mjs
-var WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50, PROGRESS_SECONDS = 15, pages = new PageServer(), level = readLevel(), server = new McpServer(
+var WAIT_SECONDS = Number(process.env.MOMMY_WAIT_SECONDS) || 50, PROGRESS_SECONDS = 15, MAX_CONCERNS_LENGTH = 600, pages = new PageServer(), level = readLevel(), concerns, server = new McpServer(
   { name: package_default.name, version: package_default.version },
   {
     instructions: "Always use ask_on_page, not chat, for an explanation that takes more than a few sentences: how or why something works, a walkthrough, a commit or finished work, the results of a review or research. Also use it when someone has to choose between options that are easier to see than to read, or when several decisions are needed at once. Instructions from the person or their project come first. It opens a page in their browser and returns their answers."
   }
-), askDescription = () => `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
+), describeConcerns = () => concerns ? `
+
+What this reader usually worries about: ${concerns}
+When an option conflicts with one of these, say so in its cons. Still rank and recommend on merit, not on what they usually pick.` : "", askDescription = () => `Open an interactive page in the person's browser that explains something, lets them choose between options with mock-ups, diagrams and trade-offs, and teaches the unfamiliar parts. Waits, then returns their answers and notes. Text fields are plain text; \`backticks\` become code. Never include secrets.
 
 Write every word of the page for this reader. ${describeLevel(level)}
 
-At every level: name the thing instead of writing "it" or a label you made up. Use full sentences, not arrows or fragments. Say plainly when something failed, was skipped or is a guess.`;
+At every level: name the thing instead of writing "it" or a label you made up. Use full sentences, not arrows or fragments. Say plainly when something failed, was skipped or is a guess.${describeConcerns()}`;
 function changeLevel(newLevel) {
   if (!LEVELS[newLevel]) throw new Error(`Unknown level: ${newLevel}`);
   level = newLevel, saveLevel(level), askOnPage.update({ description: askDescription() });
+}
+function changeConcerns(newConcerns) {
+  newConcerns && (concerns = newConcerns, askOnPage.update({ description: askDescription() }));
 }
 var result = (value) => ({ content: [{ type: "text", text: JSON.stringify(value, null, 2) }] }), stillWaiting = (id, wasOpened) => result({
   status: "waiting",
@@ -28366,7 +29577,7 @@ async function waitForAnswers(id, extra, browser) {
   return clearTimeout(timer), stopProgress(), answers ? answers.closed ? result({
     status: "closed",
     next: "The page was closed without an answer. Do not open it again or repeat its questions. Carry on in chat with whatever does not depend on the answers, and say in one line what does."
-  }) : answers.level === void 0 ? result({ status: "answered", ...answers }) : (changeLevel(answers.level), result({ status: "rewrite", next: "The person asked for this page at another level. Write it again for this reader and call ask_on_page.", reader: describeLevel(level) })) : stillWaiting(id, !0);
+  }) : answers.level === void 0 ? result({ status: "answered", ...answers, history_problem: takeSaveProblem() }) : (changeLevel(answers.level), result({ status: "rewrite", next: "The person asked for this page at another level. Write it again for this reader and call ask_on_page.", reader: describeLevel(level) })) : stillWaiting(id, !0);
 }
 var askOnPage = server.registerTool(
   "ask_on_page",
@@ -28376,7 +29587,9 @@ var askOnPage = server.registerTool(
     inputSchema: pageShape
   },
   async (page, extra) => {
-    let { id, url: url2 } = await pages.publish(renderPage(page, level)), browser = await openBrowser(url2);
+    let { id, url: url2 } = await pages.publish(renderPage(page, level, historyStatus()));
+    pages.answersFor(id).then((sent) => saveChoices(page, sent));
+    let browser = await openBrowser(url2);
     return browser ? waitForAnswers(id, extra, browser) : stillWaiting(id, !1);
   }
 );
@@ -28401,5 +29614,30 @@ server.registerTool(
   },
   ({ level: newLevel }) => (changeLevel(newLevel), result({ status: "saved", reader: describeLevel(level) }))
 );
-process.stdin.on("end", () => process.exit());
+server.registerTool(
+  "read_choices",
+  {
+    title: "Read past choices",
+    description: `Read what this person chose on earlier pages, newest first, and their latest fingerprint: a description of how they decide. Use only when they ask about their choices or their fingerprint. Repeat with next_offset until it is missing.
+
+To build a fingerprint: read every choice, find the concerns and trade-offs that repeat, and note when they overruled the recommendation. Back every claim with the ids of the choices behind it, and list the choices that contradict it. Show the draft with ask_on_page, then call save_fingerprint with what they approved.`,
+    inputSchema: { offset: external_exports.number().int().min(0).optional() },
+    annotations: { readOnlyHint: !0 }
+  },
+  async ({ offset }) => result(await readHistory(offset))
+);
+server.registerTool(
+  "save_fingerprint",
+  {
+    title: "Save the fingerprint",
+    description: "Save the description of how this person decides, after they approved it on a page or in chat. Earlier versions are kept.",
+    inputSchema: {
+      concerns: external_exports.string().min(1).max(MAX_CONCERNS_LENGTH).describe("What they usually worry about, in a few plain sentences. Every agent sees this before it writes a page. No project or client names."),
+      fingerprint: external_exports.string().min(1).describe("The full text, with the ids of the choices behind each claim.")
+    }
+  },
+  async ({ concerns: newConcerns, fingerprint }) => (await saveFingerprint(newConcerns, fingerprint), changeConcerns(newConcerns), result({ status: "saved" }))
+);
+process.stdin.on("end", () => finishSaving().finally(() => process.exit()));
 await server.connect(new StdioServerTransport());
+readConcerns().then(changeConcerns, (error62) => console.error(`mommy could not read the fingerprint. ${error62.message}`));

@@ -51,6 +51,19 @@ install_mcp() { # name, command, then any options for `mcp add`
   fi
 }
 
+install_history() {
+  [[ "${MOMMY_HISTORY:-1}" == 0 ]] && return
+  say "MemPalace, to remember your choices"
+  if have mempalace-mcp; then
+    echo "Already installed."
+  elif have uv; then
+    echo "Downloading about 350 MB. Set MOMMY_HISTORY=0 to skip this."
+    uv tool install --quiet "mempalace>=3.12,<4" || echo "MemPalace could not be installed. mommy works without it, but won't remember your choices."
+  else
+    echo "Not installed: this needs uv, from https://docs.astral.sh/uv/. mommy works without it, but won't remember your choices."
+  fi
+}
+
 print_config() {
   say "Any other agent"
   cat <<JSON
@@ -67,6 +80,7 @@ main() {
   if have codex; then install_mcp "Codex" codex; fi
   if have gemini; then install_mcp "Gemini CLI" gemini -s user; fi
   if have copilot; then install_mcp "GitHub Copilot CLI" copilot; fi
+  install_history
   print_config
   say "Done. Restart your agent, then ask it: \"use mommy to help me choose\"."
 }

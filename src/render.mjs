@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
+import { INSTALL_COMMAND } from './history.mjs';
 import { LEVELS } from './level.mjs';
 
 const IMAGE_TYPES = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.gif': 'gif', '.webp': 'webp', '.svg': 'svg+xml' };
@@ -50,11 +51,17 @@ const renderOther = (question) => `
   <input type="text" data-other placeholder="Something else" aria-label="Describe something else">
 </div>`;
 
+// Shown once they pick something else than the recommendation: that is when the reason says most about them.
+const renderReason = (question) =>
+  question.options.some(({ recommended }) => recommended)
+    ? `<label class="reason" hidden>What decided it? <input type="text" data-reason="${escape(question.id)}" placeholder="Optional"></label>`
+    : '';
+
 const renderQuestion = (question, index, questions) => `
 <fieldset>
   <legend>${questions.length > 1 ? `${index + 1}. ` : ''}${prose(question.question)}</legend>
   ${when(question.help, (text) => `<p class="help">${prose(text)}</p>`)}
-  ${question.options ? `<div class="options">${each(question.options, renderOption(question))}</div>${renderOther(question)}` : `<textarea name="${escape(question.id)}" rows="3" aria-label="${escape(question.question)}"></textarea>`}
+  ${question.options ? `<div class="options">${each(question.options, renderOption(question))}</div>${renderOther(question)}${renderReason(question)}` : `<textarea name="${escape(question.id)}" rows="3" aria-label="${escape(question.question)}"></textarea>`}
 </fieldset>`;
 
 const renderTrivia = (trivia, index) => `
@@ -87,7 +94,13 @@ const renderLevelPicker = (current) => `
   <button type="button" hidden>Rewrite this page</button>
 </div>`;
 
-export function renderPage(page, level) {
+const HISTORY_NOTES = {
+  on: '<p class="caption">Your answers are saved in MemPalace, on this computer.</p>',
+  missing: `<p class="caption"><b class="warning">Your choices are not being saved.</b> To save them on this computer, install <a href="https://docs.astral.sh/uv/" target="_blank" rel="noreferrer">uv</a> if you don't have it, then run <code>${INSTALL_COMMAND}</code> in a terminal (about 350 MB). To hide this, set <code>MOMMY_HISTORY=0</code>.</p>`,
+  off: '',
+};
+
+export function renderPage(page, level, history) {
   const parts = sections(page);
 
   return `<!doctype html>
@@ -105,7 +118,7 @@ export function renderPage(page, level) {
 <main>
 <header><h1>${prose(page.title)}</h1>${when(page.intro, (text) => `<p>${prose(text)}</p>`)}</header>
 ${each(parts, ([id, title, html]) => `<section id="${id}"><h2>${title}</h2>${html}</section>`)}
-<section id="notes"><h2><label for="notes-field">Anything to add?</label></h2><textarea id="notes-field" name="notes" rows="3" placeholder="Questions, changes, or a different idea"></textarea></section>
+<section id="notes"><h2><label for="notes-field">Anything to add?</label></h2><textarea id="notes-field" name="notes" rows="3" placeholder="Questions, changes, or a different idea"></textarea>${HISTORY_NOTES[history]}</section>
 </main>
 <footer><p role="status"></p><button>${page.questions?.length ? 'Confirm' : 'Done'}</button></footer>
 </form>

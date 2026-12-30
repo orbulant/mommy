@@ -26,12 +26,22 @@ function useOtherText(field) {
   choice.checked = Boolean(choice.value);
 }
 
+function showReason(question) {
+  const reason = question.querySelector('.reason');
+  if (reason) reason.hidden = ![...question.querySelectorAll(':checked')].some((choice) => choice.value && !choice.closest('.is-recommended'));
+}
+
+function collectReasons() {
+  const fields = [...form.querySelectorAll('.reason:not([hidden]) input')].filter(({ value }) => value.trim());
+  return fields.length ? { reasons: Object.fromEntries(fields.map(({ dataset, value }) => [dataset.reason, value.trim()])) } : {};
+}
+
 function collectAnswers() {
   const data = new FormData(form);
   const { notes } = Object.fromEntries(data);
   const names = [...new Set(data.keys())].filter((name) => name !== 'notes');
   const isList = (name) => form.querySelector(`input[type="checkbox"][name="${CSS.escape(name)}"]`);
-  return { answers: Object.fromEntries(names.map((name) => [name, isList(name) ? data.getAll(name).filter(Boolean) : data.get(name)])), notes };
+  return { answers: Object.fromEntries(names.map((name) => [name, isList(name) ? data.getAll(name).filter(Boolean) : data.get(name)])), ...collectReasons(), notes };
 }
 
 function stop(message) {
@@ -86,6 +96,7 @@ addEventListener('pagehide', () => tellClosed(true));
 mockUps.forEach((iframe) => iframe.contentWindow.postMessage('height?', '*')); // for those that loaded before this script
 form.addEventListener('input', ({ target }) => {
   if (target.matches('[data-other]')) useOtherText(target);
+  questions.forEach(showReason);
   showProgress();
 });
 form.addEventListener('submit', (event) => {
@@ -95,6 +106,7 @@ form.addEventListener('submit', (event) => {
 levelPicker.addEventListener('change', () => (rewriteButton.hidden = levelPicker.selectedOptions[0].defaultSelected));
 rewriteButton.addEventListener('click', () => send({ level: Number(levelPicker.value) }, 'Your agent is rewriting this page. It will open in a new tab.'));
 levelPicker.value = levelPicker.querySelector('[selected]').value; // a reload would keep an unsent choice
+questions.forEach(showReason);
 showProgress();
 checkStatus();
 
